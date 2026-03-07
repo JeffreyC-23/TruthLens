@@ -83,10 +83,24 @@ function App() {
 
   return (
     <div className="screen">
+      <nav className="navbar">
+        <div className="navbar-inner">
+          <span className="navbar-logo">
+            <span className="logo-icon">&#9650;</span>
+            TruthLens
+          </span>
+          <div className="navbar-links">
+            <a href="#" className="nav-link">About</a>
+            <a href="#" className="nav-link">Docs</a>
+          </div>
+        </div>
+      </nav>
+
       <main className="main">
         <section className="value-prop">
-          <h1>AI-Powered Fake News & Misinformation Detector</h1>
-          <p className="tagline">TruthLens gives you clarity, not a black box.</p>
+          <div className="badge">AI-Powered</div>
+          <h1>Fake News &amp; Misinformation Detector</h1>
+          <p className="tagline">TruthLens gives you clarity, not a black box — confidence scores, risky phrases, claims, and source credibility in one place.</p>
         </section>
 
         <div
