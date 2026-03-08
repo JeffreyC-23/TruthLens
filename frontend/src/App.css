@@ -56,6 +56,19 @@ body {
 }
 .nav-link:hover { color: #111; }
 
+/* Toggle button — sits inline with nav links, no visible button chrome */
+.theme-toggle {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0.15rem 0.25rem;
+  border-radius: 0.35rem;
+  transition: background 0.15s;
+}
+.theme-toggle:hover { background: rgba(0,0,0,0.06); }
+
 /* ── Main / Hero ─────────────────────────────────────── */
 .main {
   flex: 1;
@@ -313,3 +326,45 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
+
+/* ── Dark Mode ───────────────────────────────────────── */
+/* All rules scoped to body.dark — toggled by App.jsx via useEffect */
+body.dark { background: #0f1117; color: #e8e8e8; }
+
+body.dark .navbar {
+  background: rgba(15, 17, 23, 0.85);
+  border-bottom-color: #2a2a2a;
+}
+body.dark .navbar-logo { color: #e8e8e8; }
+body.dark .nav-link { color: #aaa; }
+body.dark .nav-link:hover { color: #e8e8e8; }
+body.dark .theme-toggle:hover { background: rgba(255,255,255,0.08); }
+
+body.dark .hero h1 { color: #f0f0f0; }
+body.dark .tagline { color: #999; }
+body.dark .badge { background: #1e3a5f; color: #93c5fd; border-color: #2563eb; }
+
+body.dark .article-textarea {
+  background: #1a1d27;
+  border-color: #333;
+  color: #e8e8e8;
+}
+body.dark .article-textarea:focus { border-color: #3b82f6; }
+body.dark .article-textarea:disabled { background: #111; color: #555; }
+body.dark .article-textarea::placeholder { color: #555; }
+
+body.dark .result-card { background: #1a1d27; border-color: #2a2a2a; }
+body.dark .result-section h3 { color: #888; }
+body.dark .result-section p { color: #d0d0d0; }
+body.dark .result-section li { color: #c0c0c0; }
+body.dark .confidence-text { color: #666; }
+
+body.dark .phrase-tag { background: #3b2f00; border-color: #ca8a04; color: #fde68a; }
+body.dark .result-recommendation { background: #0c2233; border-color: #1e4976; color: #7dd3fc; }
+
+body.dark .stress-label { color: #666; }
+body.dark .stress-max { color: #555; }
+body.dark .stress-bar-track { background: #2a2a2a; }
+
+body.dark .error-msg { background: #2d1515; border-color: #7f1d1d; color: #fca5a5; }
+body.dark .status-msg { color: #777; }

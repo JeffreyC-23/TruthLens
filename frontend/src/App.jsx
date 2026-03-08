@@ -1,34 +1,50 @@
 // App.jsx — Root component of the React application.
 // Rendered by main.jsx into the #root div in index.html.
 // Responsible for the persistent shell (navbar) and rendering the current page.
-// As more pages are added (e.g., About, History), add a router here.
 
+import { useState, useEffect } from 'react'
 import Home from './pages/Home'
-import './App.css'  // Global styles: layout, navbar, typography, component classes
+import './App.css'
 
 function App() {
-  return (
-    // .screen is the full-height flex column wrapper for navbar + page content
-    <div className="screen">
+  // dark is true when dark mode is active.
+  // Initialize from localStorage so the preference survives page refreshes.
+  const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
 
-      {/* Sticky top navbar — present on every page */}
+  // Whenever dark changes, toggle the 'dark' class on <body> and save to localStorage.
+  // All dark-mode CSS rules are scoped to body.dark so this one class switch is enough.
+  useEffect(() => {
+    document.body.classList.toggle('dark', dark)
+    localStorage.setItem('theme', dark ? 'dark' : 'light')
+  }, [dark])
+
+  return (
+    <div className="screen">
       <nav className="navbar">
         <div className="navbar-inner">
-          {/* Logo / brand name — the triangle icon + "TruthLens" text */}
+          {/* Logo */}
           <span className="navbar-logo">
-            <span className="logo-icon">&#9650;</span>{/* Unicode triangle ▲ */}
+            <span className="logo-icon">&#9650;</span>
             TruthLens
           </span>
 
-          {/* Navigation links — placeholder hrefs for now */}
           <div className="navbar-links">
             <a href="#" className="nav-link">About</a>
             <a href="#" className="nav-link">Docs</a>
+
+            {/* Dark / light mode toggle button — sun icon in dark mode, moon in light mode */}
+            <button
+              className="theme-toggle"
+              onClick={() => setDark(prev => !prev)}
+              aria-label="Toggle dark mode"
+              title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {dark ? '☀️' : '🌙'}
+            </button>
           </div>
         </div>
       </nav>
 
-      {/* Main page content — currently only one page (Home) */}
       <Home />
     </div>
   )
