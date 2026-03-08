@@ -91,4 +91,15 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [],         # No auth — public API
     'DEFAULT_PERMISSION_CLASSES': [],             # No permissions — open to all
     'UNAUTHENTICATED_USER': None,                 # Don't load django.contrib.auth at all
+
+    # --- Rate Limiting ---
+    # AnonRateThrottle limits by IP address (no login system, so all users are "anon").
+    # Requests that exceed the limit receive a 429 Too Many Requests response automatically.
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+    ],
+    # 10 requests per minute per IP. Adjust as needed before deployment.
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': '10/minute',
+    },
 }

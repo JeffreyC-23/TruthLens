@@ -2,15 +2,25 @@
 # A DRF APIView maps HTTP methods (GET, POST, etc.) to Python methods.
 # This view only implements POST — it receives article text and returns analysis.
 
+import logging
+
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
+from rest_framework.throttling import AnonRateThrottle
 
 from .serializers import AnalyzeRequestSerializer
 from .services.orchestrator import run_analysis
 
+# Module-level logger — writes errors to the Django log (server-side only, never sent to browser).
+logger = logging.getLogger(__name__)
+
 
 class AnalyzeView(APIView):
+    # Enforce the rate limit defined in settings (DEFAULT_THROTTLE_RATES['anon']).
+    # DRF automatically returns 429 Too Many Requests when the limit is exceeded.
+    throttle_classes = [AnonRateThrottle]
+
     def post(self, request):
         # Step 1: Validate the incoming request body using our serializer.
         # request.data is the parsed JSON body from the frontend.
@@ -31,9 +41,10 @@ class AnalyzeView(APIView):
             result = run_analysis(text)
             return Response(result, status=status.HTTP_200_OK)
         except Exception as e:
-            # Catch any unexpected errors (e.g., OpenAI API down, bad API key)
-            # and return a 500 with the error message for debugging.
+            # Log the full error server-side so developers can debug it,
+            # but never send internal details (stack traces, API keys) to the browser.
+            logger.exception('Analysis failed: %s', e)
             return Response(
-                {'error': str(e)},
+                {'error': 'Analysis failed. Please try again later.'},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
