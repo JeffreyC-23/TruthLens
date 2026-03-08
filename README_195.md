@@ -129,6 +129,29 @@ cp .env.example .env
 └── README.md
 ```
 
+Backend
+
+File	                    What the comments explain
+manage.py	                 What each CLI command does, how to switch environments
+settings/base.py	        Why each app is installed, how BASE_DIR is computed, what each setting controls
+settings/local.py	        Why DEBUG is on, why CORS allows port 5173
+settings/production.py	    Why os.environ[] (not .get()) is used — intentional crash on missing key
+truthlens/urls.py	        How the root router delegates to the analysis app
+wsgi.py / asgi.py	        When each is used (gunicorn vs uvicorn)
+serializers.py	            Why validation lives here and not in the view, what each constraint does
+views.py	                Each step of the request lifecycle — validate → extract → analyze → respond
+gpt_agent.py	            The system prompt structure, why temperature=0.2, what response_format does, why 'agent' is tagged
+orchestrator.py	            Why it's the single entry point, how ThreadPoolExecutor works in the future scaffold
+
+Frontend
+File	                What the comments explain
+api.js	                Why axios instance vs raw fetch, how VITE_API_URL works
+ArticleInput.jsx	    Controlled input pattern, why 50-char minimum matches the backend
+StressScore.jsx	        Color thresholds, how the progress bar fill works
+ResultCard.jsx	        LABEL_STYLES lookup, optional chaining, why inline styles are used
+Home.jsx	            State ownership, error message priority chain, loading/result rendering logic
+App.jsx	                Shell vs page separation, where to add routing later
+
 ---
 
 ## Contributing
