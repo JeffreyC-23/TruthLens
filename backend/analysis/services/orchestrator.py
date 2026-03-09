@@ -1,47 +1,138 @@
-# analysis/services/orchestrator.py — Routes analysis requests to one or more agents.
+# analysis/services/orchestrator.py — Routes analysis requests to all active agents.
 #
-# This is the single entry point that views.py calls. The view doesn't know or care
-# which agent runs — it just calls run_analysis() and gets a result back.
-# That separation means we can swap from single-agent to multi-agent without
-# touching any view or URL code.
-#
-# MVP:    run_analysis() calls only the GPT agent.
-# Future: run_parallel_analysis() fans out to all agents concurrently,
-#         then aggregate() combines their results into a final verdict.
+# run_analysis() is the single entry point views.py calls.
+# It runs GPT and Gemini in parallel, then merges their results into one verdict.
+# The view doesn't know or care which agents ran — it just gets a dict back.
+
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from .gpt_agent import analyze as gpt_analyze
+from .gemini_agent import analyze as gemini_analyze
+from .claude_agent import analyze as claude_analyze
+
+# All active agents. Add or remove agents here — nothing else needs to change.
+AGENTS = [gpt_analyze, gemini_analyze, claude_analyze]
+
+# Label severity order — used to resolve disagreements between agents.
+# Higher index = more severe.
+LABEL_SEVERITY = ['Reliable', 'Potentially Misleading', 'Likely False']
 
 
 def run_analysis(text: str) -> dict:
     """
     Main entry point for credibility analysis.
-
-    MVP: delegates directly to the GPT agent.
-    Multi-agent (future): replace this body with a call to run_parallel_analysis().
+    Runs all agents in parallel and returns an aggregated verdict.
     """
-    return gpt_analyze(text)
+    results = _run_parallel(text)
+    return _aggregate(results)
 
 
-# ---------------------------------------------------------------------------
-# Multi-agent scaffold (future — uncomment and complete when ready)
-# ---------------------------------------------------------------------------
-# from concurrent.futures import ThreadPoolExecutor
-# from .claude_agent import analyze as claude_analyze
-# from .gemini_agent import analyze as gemini_analyze
-#
-# AGENTS = [gpt_analyze, claude_analyze, gemini_analyze]
-#
-# def run_parallel_analysis(text: str) -> dict:
-#     # ThreadPoolExecutor runs each agent's analyze() function in its own thread,
-#     # all at the same time. Total time ≈ slowest single agent (not sum of all).
-#     with ThreadPoolExecutor() as pool:
-#         results = list(pool.map(lambda fn: fn(text), AGENTS))
-#     return aggregate(results)
-#
-# def aggregate(results: list) -> dict:
-#     """
-#     Combine results from multiple agents into a single final verdict.
-#     Logic: normalize labels, compute consensus stress score,
-#     merge suspicious claims, and flag disagreement as uncertainty.
-#     """
-#     pass
+def _run_parallel(text: str) -> list:
+    """
+    Run every agent concurrently using a thread pool.
+    Total time ≈ slowest single agent (not the sum of all agents).
+    If an agent fails, it's skipped and the others still return results.
+    """
+    results = []
+
+    # ThreadPoolExecutor spins up one thread per agent and runs them simultaneously.
+    with ThreadPoolExecutor(max_workers=len(AGENTS)) as pool:
+        # Submit all agent calls at once and map each future back to its agent function.
+        futures = {pool.submit(agent, text): agent.__name__ for agent in AGENTS}
+
+        for future in as_completed(futures):
+            agent_name = futures[future]
+            try:
+                results.append(future.result())
+            except Exception as e:
+                # One agent failing doesn't crash the whole request.
+                # Log the failure and continue with whichever agents succeeded.
+                import logging
+                logging.getLogger(__name__).warning(
+                    'Agent %s failed: %s', agent_name, e
+                )
+
+    # If every agent failed, raise so views.py returns a 500 to the user.
+    if not results:
+        raise RuntimeError('All analysis agents failed. Cannot produce a result.')
+
+    return results
+
+
+def _aggregate(results: list) -> dict:
+    """
+    Merge results from multiple agents into a single final verdict.
+
+    Strategy:
+    - stress_score / confidence: averaged across all agents
+    - label: derived from the averaged stress_score (keeps it consistent with the number)
+    - suspicious_claims / risky_phrases: combined, deduplicated, capped at original limits
+    - explanation: prefixed with which agents ran, then joined
+    - recommendation: taken from the agent with the highest stress_score (most concerned)
+    - agents: list of which agents contributed
+    """
+    # If only one agent returned a result, wrap it in the same shape for consistency.
+    if len(results) == 1:
+        r = results[0]
+        return {
+            'individual': results,
+            'consensus': {
+                'label': r.get('label'),
+                'stress_score': r.get('stress_score'),
+                'confidence': r.get('confidence'),
+                'explanation': r.get('explanation'),
+                'suspicious_claims': r.get('suspicious_claims', []),
+                'risky_phrases': r.get('risky_phrases', []),
+                'recommendation': r.get('recommendation'),
+            },
+        }
+
+    # Average the numeric scores across all agents.
+    avg_stress = round(sum(r.get('stress_score', 50) for r in results) / len(results))
+    avg_confidence = round(sum(r.get('confidence', 50) for r in results) / len(results))
+
+    # Derive the label from the averaged stress score so label and number always agree.
+    # Thresholds match the scoring guide in both agent system prompts.
+    if avg_stress <= 30:
+        label = 'Reliable'
+    elif avg_stress <= 70:
+        label = 'Potentially Misleading'
+    else:
+        label = 'Likely False'
+
+    # Combine claims and phrases from all agents, remove duplicates, apply caps.
+    all_claims = []
+    all_phrases = []
+    for r in results:
+        all_claims.extend(r.get('suspicious_claims', []))
+        all_phrases.extend(r.get('risky_phrases', []))
+
+    # dict.fromkeys() preserves insertion order while removing exact duplicates.
+    unique_claims = list(dict.fromkeys(all_claims))[:5]
+    unique_phrases = list(dict.fromkeys(all_phrases))[:8]
+
+    # Build a combined explanation showing each agent's perspective.
+    explanations = []
+    for r in results:
+        agent_name = r.get('agent', 'unknown').upper()
+        explanations.append(f"[{agent_name}] {r.get('explanation', '')}")
+    combined_explanation = ' '.join(explanations)
+
+    # Use the recommendation from whichever agent was most concerned (highest stress score).
+    most_stressed = max(results, key=lambda r: r.get('stress_score', 0))
+    recommendation = most_stressed.get('recommendation', '')
+
+    return {
+        # individual: each agent's raw result, shown as separate cards in the UI.
+        'individual': results,
+        # consensus: the merged verdict combining all agents.
+        'consensus': {
+            'label': label,
+            'stress_score': avg_stress,
+            'confidence': avg_confidence,
+            'explanation': combined_explanation,
+            'suspicious_claims': unique_claims,
+            'risky_phrases': unique_phrases,
+            'recommendation': recommendation,
+        },
+    }

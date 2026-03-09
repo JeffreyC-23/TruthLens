@@ -6,8 +6,9 @@
 import os
 from django.core.asgi import get_asgi_application
 
-# Default to local settings; production deployments override this env var.
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'truthlens.settings.local')
+# Default to production settings so a misconfigured deployment never silently
+# runs with DEBUG=True. Developers must explicitly set the env var to local.
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'truthlens.settings.production')
 
 # Django builds the ASGI callable that the server uses to handle requests.
 application = get_asgi_application()
