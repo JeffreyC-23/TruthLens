@@ -20,7 +20,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 # Django's cryptographic signing key. Used for sessions, tokens, etc.
 # In production this MUST be a long random string stored only in the env.
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'dev-secret-key-change-in-production')
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '')
+if not SECRET_KEY:
+    raise ValueError('DJANGO_SECRET_KEY environment variable is not set.')
 
 # DEBUG is off by default here. local.py turns it on for development.
 # Never deploy with DEBUG=True — it exposes stack traces to users.
@@ -76,6 +78,16 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # OPENAI_MODEL defaults to gpt-4o but can be overridden per environment.
 OPENAI_API_KEY = os.environ.get('OPENAI_API_KEY', '')
 OPENAI_MODEL = os.environ.get('OPENAI_MODEL', 'gpt-4o')
+
+# --- Gemini ---
+# Google Generative AI key. gemini-1.5-flash is fast and free-tier friendly.
+GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
+GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-2.5-flash')
+
+# --- Anthropic (Claude) ---
+# Anthropic API key. claude-haiku-4-5 is fast and cost-efficient.
+ANTHROPIC_API_KEY = os.environ.get('ANTHROPIC_API_KEY', '')
+ANTHROPIC_MODEL = os.environ.get('ANTHROPIC_MODEL', 'claude-haiku-4-5-20251001')
 
 # --- Django REST Framework ---
 # Lock DRF to JSON only — we don't need the browsable HTML API renderer.

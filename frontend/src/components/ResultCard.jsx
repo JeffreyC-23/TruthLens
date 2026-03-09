@@ -1,39 +1,81 @@
-// components/ResultCard.jsx — Displays the full analysis result returned by the backend.
-// Receives one prop: result (the JSON object from the API).
-// Renders: verdict label, model confidence, stress score, explanation,
-//          suspicious claims, risky phrases, and a recommendation.
+// components/ResultCard.jsx — Displays analysis results from all AI agents.
+// Shows each agent's independent result in its own card, then a merged consensus below.
+// Receives one prop: result — the full API response with { individual, consensus }.
 
 import StressScore from './StressScore'
 
-// Color palette for each possible label value.
-// Each label gets a background, text color, and border color that communicate severity.
-//   Reliable          → green tones  (safe/credible)
-//   Potentially Misleading → yellow tones (caution)
-//   Likely False      → red tones    (danger)
 const LABEL_STYLES = {
   'Reliable':               { bg: '#dcfce7', color: '#15803d', border: '#86efac' },
   'Potentially Misleading': { bg: '#fef9c3', color: '#a16207', border: '#fde047' },
   'Likely False':           { bg: '#fee2e2', color: '#b91c1c', border: '#fca5a5' },
 }
 
-// ResultCard component — destructures the full API response object as its prop.
-export default function ResultCard({ result }) {
-  // Destructure all fields from the API result in one line.
-  // These map directly to what gpt_agent.py returns.
-  const { label, stress_score, confidence, explanation, suspicious_claims, risky_phrases, recommendation } = result
+// Visual identity per agent — color and display name.
+const AGENT_META = {
+  gpt:    { label: 'GPT-4o',              color: '#10a37f' },  // OpenAI green
+  gemini: { label: 'Gemini 2.5 Flash',    color: '#4285f4' },  // Google blue
+  claude: { label: 'Claude Haiku 4.5',    color: '#cc785c' },  // Anthropic clay
+}
 
-  // Look up the color style for the label. Falls back to yellow if an unexpected
-  // label comes back from the API (defensive — shouldn't happen with the current prompt).
+// A single agent's independent result card — shown once per agent.
+function AgentCard({ data }) {
+  const meta = AGENT_META[data.agent] || { label: data.agent.toUpperCase(), color: '#888' }
+  const labelStyle = LABEL_STYLES[data.label] || LABEL_STYLES['Potentially Misleading']
+
+  return (
+    <div className="agent-card">
+      {/* Agent header — colored bar + name makes it instantly clear which AI this is */}
+      <div className="agent-header" style={{ borderLeftColor: meta.color }}>
+        <span className="agent-name" style={{ color: meta.color }}>{meta.label}</span>
+        <span className="agent-tag">Independent Analysis</span>
+      </div>
+
+      <div className="agent-body">
+        {/* Left: label + confidence */}
+        <div>
+          <span
+            className="label-badge"
+            style={{
+              background: labelStyle.bg,
+              color: labelStyle.color,
+              border: `1px solid ${labelStyle.border}`,
+            }}
+          >
+            {data.label}
+          </span>
+          {data.confidence != null && (
+            <p className="confidence-text">Confidence: {data.confidence}%</p>
+          )}
+        </div>
+
+        {/* Right: stress score */}
+        <StressScore score={data.stress_score} />
+      </div>
+
+      {/* Agent's explanation */}
+      {data.explanation && (
+        <p className="agent-explanation">{data.explanation}</p>
+      )}
+    </div>
+  )
+}
+
+// The merged consensus section — shown below the individual agent cards.
+function ConsensusCard({ consensus }) {
+  const { label, stress_score, confidence, explanation, suspicious_claims, risky_phrases, recommendation } = consensus
   const labelStyle = LABEL_STYLES[label] || LABEL_STYLES['Potentially Misleading']
 
   return (
     <div className="result-card">
 
-      {/* Top row: verdict badge on the left, stress score widget on the right */}
+      {/* Consensus header */}
+      <div className="consensus-header">
+        <span className="consensus-title">Consensus Verdict</span>
+        <span className="consensus-sub">Aggregated from all agents</span>
+      </div>
+
       <div className="result-top">
         <div>
-          {/* Color-coded verdict badge (Reliable / Potentially Misleading / Likely False).
-              Inline styles are used here because the colors are data-driven, not static. */}
           <span
             className="label-badge"
             style={{
@@ -44,20 +86,13 @@ export default function ResultCard({ result }) {
           >
             {label}
           </span>
-
-          {/* Model confidence percentage — only shown if the API returned it.
-              != null checks for both null and undefined. */}
           {confidence != null && (
             <p className="confidence-text">Model confidence: {confidence}%</p>
           )}
         </div>
-
-        {/* StressScore widget — renders the 0–100 bar and tier label */}
         <StressScore score={stress_score} />
       </div>
 
-      {/* Explanation section — GPT's plain-language reasoning for the verdict.
-          Only rendered if the field is non-empty. */}
       {explanation && (
         <div className="result-section">
           <h3>Why this verdict?</h3>
@@ -65,21 +100,15 @@ export default function ResultCard({ result }) {
         </div>
       )}
 
-      {/* Suspicious claims — specific statements from the article GPT flagged.
-          The ?. optional chaining safely handles cases where the array is null/undefined. */}
       {suspicious_claims?.length > 0 && (
         <div className="result-section">
           <h3>Suspicious Claims</h3>
           <ul>
-            {suspicious_claims.map((claim, i) => (
-              <li key={i}>{claim}</li>
-            ))}
+            {suspicious_claims.map((claim, i) => <li key={i}>{claim}</li>)}
           </ul>
         </div>
       )}
 
-      {/* Risky phrases — short phrases GPT identified as manipulative or sensationalized.
-          Rendered as pill-shaped tags for visual distinction. */}
       {risky_phrases?.length > 0 && (
         <div className="result-section">
           <h3>Risky Phrases</h3>
@@ -91,13 +120,39 @@ export default function ResultCard({ result }) {
         </div>
       )}
 
-      {/* Recommendation — one-sentence advice for the reader (e.g., "Verify with primary sources").
-          Styled as a blue info box to stand out from the rest of the card. */}
       {recommendation && (
         <div className="result-recommendation">
           <strong>Recommendation:</strong> {recommendation}
         </div>
       )}
+    </div>
+  )
+}
+
+// Root export — renders individual agent cards first, then the consensus card.
+export default function ResultCard({ result }) {
+  const { individual, consensus } = result
+
+  return (
+    <div className="results-wrapper">
+
+      {/* Section label */}
+      <div className="section-label">Independent AI Analysis</div>
+
+      {/* One card per agent */}
+      <div className="agent-cards-row">
+        {individual.map((agentResult, i) => (
+          <AgentCard key={i} data={agentResult} />
+        ))}
+      </div>
+
+      {/* Divider */}
+      <div className="consensus-divider">
+        <span>Combined Verdict</span>
+      </div>
+
+      {/* Merged consensus */}
+      <ConsensusCard consensus={consensus} />
     </div>
   )
 }
