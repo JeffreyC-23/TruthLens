@@ -1,16 +1,20 @@
-# analysis/views.py — API view that handles the /api/analyze/ endpoint.
-# A DRF APIView maps HTTP methods (GET, POST, etc.) to Python methods.
-# This view only implements POST — it receives article text and returns analysis.
+# analysis/views.py — API view that handles the /api/analyze/ and /api/analyze-image/ endpoints.
+# AnalyzeView: article text (JSON). AnalyzeImageView: image file (multipart).
 
+import base64
 import logging
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.throttling import AnonRateThrottle
+from rest_framework.parsers import MultiPartParser, FormParser
 
 from .serializers import AnalyzeRequestSerializer
-from .services.orchestrator import run_analysis
+from .services.orchestrator import run_analysis, run_analysis_image
+
+ALLOWED_IMAGE_TYPES = {'image/png', 'image/jpeg', 'image/jpg', 'image/webp'}
+MAX_IMAGE_SIZE = 10 * 1024 * 1024  # 10 MB
 
 # Module-level logger — writes errors to the Django log (server-side only, never sent to browser).
 logger = logging.getLogger(__name__)
@@ -44,6 +48,42 @@ class AnalyzeView(APIView):
             # Log the full error server-side so developers can debug it,
             # but never send internal details (stack traces, API keys) to the browser.
             logger.exception('Analysis failed: %s', e)
+            return Response(
+                {'error': 'Analysis failed. Please try again later.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class AnalyzeImageView(APIView):
+    """Accept an image file (multipart), run vision agents, return same shape as text analysis."""
+    throttle_classes = [AnonRateThrottle]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        image_file = request.FILES.get('image')
+        if not image_file:
+            return Response(
+                {'error': 'No image provided. Send a field named "image" with the file.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if image_file.content_type not in ALLOWED_IMAGE_TYPES:
+            return Response(
+                {'error': f'Invalid file type. Allowed: {", ".join(ALLOWED_IMAGE_TYPES)}'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if image_file.size > MAX_IMAGE_SIZE:
+            return Response(
+                {'error': 'Image too large. Maximum size is 10 MB.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            image_bytes = image_file.read()
+            image_b64 = base64.b64encode(image_bytes).decode('ascii')
+            mime_type = image_file.content_type or 'image/jpeg'
+            result = run_analysis_image(image_b64, mime_type)
+            return Response(result, status=status.HTTP_200_OK)
+        except Exception as e:
+            logger.exception('Image analysis failed: %s', e)
             return Response(
                 {'error': 'Analysis failed. Please try again later.'},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,

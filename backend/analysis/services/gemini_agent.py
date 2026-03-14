@@ -104,3 +104,36 @@ def analyze(text: str) -> dict:
     result = json.loads(raw_text.strip())
     result['agent'] = 'gemini'
     return result
+
+
+IMAGE_PROMPT = """Analyze this image for credibility and misinformation. The image may be a screenshot of an article, a meme, an infographic, or other visual content. Assess whether it spreads false or misleading information. Return ONLY a valid JSON object with: "label", "stress_score", "confidence", "explanation", "suspicious_claims", "risky_phrases", "recommendation". Use the same scoring guide: 0-30 credible, 31-70 mixed, 71-100 strong misinformation signals."""
+
+
+def analyze_image(image_b64: str, mime_type: str) -> dict:
+    """Send image to Gemini and return structured credibility result."""
+    model = settings.GEMINI_MODEL
+    api_key = settings.GEMINI_API_KEY
+    url = f'{GEMINI_API_BASE}/{model}:generateContent'
+    payload = {
+        'system_instruction': {'parts': [{'text': SYSTEM_PROMPT}]},
+        'contents': [{
+            'role': 'user',
+            'parts': [
+                {'text': IMAGE_PROMPT},
+                {'inline_data': {'mime_type': mime_type, 'data': image_b64}},
+            ],
+        }],
+        'generationConfig': {'responseMimeType': 'application/json', 'temperature': 0.2},
+    }
+    response = requests.post(url, params={'key': api_key}, json=payload, timeout=60)
+    try:
+        response.raise_for_status()
+    except requests.HTTPError:
+        error_msg = response.json().get('error', {}).get('message', 'unknown')
+        raise requests.HTTPError(f'Gemini API error: {response.status_code} {response.reason} — {error_msg}') from None
+    raw_text = response.json()['candidates'][0]['content']['parts'][0]['text'].strip()
+    if raw_text.startswith('```'):
+        raw_text = raw_text.split('\n', 1)[-1].rsplit('```', 1)[0]
+    result = json.loads(raw_text.strip())
+    result['agent'] = 'gemini'
+    return result

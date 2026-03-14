@@ -67,3 +67,43 @@ def analyze(text: str) -> dict:
     # Useful when multi-agent mode is active and we're comparing outputs.
     result['agent'] = 'gpt'
     return result
+
+
+IMAGE_PROMPT = """Analyze this image for credibility and misinformation. The image may be a screenshot of an article, a meme, an infographic, a social media post, or other visual content. Assess whether it spreads false or misleading information, uses manipulative visuals or text, or appears credible and well-sourced.
+
+Return ONLY a valid JSON object with these exact fields:
+{
+  "label": "Reliable" | "Potentially Misleading" | "Likely False",
+  "stress_score": <integer 0-100>,
+  "confidence": <integer 0-100>,
+  "explanation": "<2-4 sentences explaining your assessment>",
+  "suspicious_claims": ["<claim or element from the image>", ...],
+  "risky_phrases": ["<phrase or visual element>", ...],
+  "recommendation": "<one sentence advice for the reader>"
+}
+
+Use the same scoring guide as for text: 0-30 credible, 31-70 mixed, 71-100 strong misinformation signals."""
+
+
+def analyze_image(image_b64: str, mime_type: str) -> dict:
+    """Send image to GPT vision and return structured credibility result."""
+    client = OpenAI(api_key=settings.OPENAI_API_KEY)
+    data_url = f'data:{mime_type};base64,{image_b64}'
+    response = client.chat.completions.create(
+        model=settings.OPENAI_MODEL,
+        response_format={"type": "json_object"},
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": IMAGE_PROMPT},
+                    {"type": "image_url", "image_url": {"url": data_url}},
+                ],
+            },
+        ],
+        temperature=0.2,
+    )
+    result = json.loads(response.choices[0].message.content)
+    result['agent'] = 'gpt'
+    return result
