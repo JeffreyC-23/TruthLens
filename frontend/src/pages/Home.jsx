@@ -2,20 +2,26 @@
 // Owns all state for the analysis flow: the result, loading flag, and error message.
 // Passes state and callbacks down to child components as props.
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import ArticleInput from '../components/ArticleInput'
+import PhotoUpload from '../components/PhotoUpload'
 import ResultCard from '../components/ResultCard'
-import { analyzeArticle } from '../services/api'
+import { analyzeArticle, analyzeImage } from '../services/api'
 
 export default function Home() {
-  // result: holds the full analysis object returned by the backend (or null if not yet run).
   const [result, setResult] = useState(null)
-
-  // loading: true while the API call is in flight. Disables the input form.
   const [loading, setLoading] = useState(false)
-
-  // error: holds an error message string if the API call fails (or null if no error).
   const [error, setError] = useState(null)
+  const [mode, setMode] = useState('article')
+  // Object URL for the photo that was analyzed (so we can show it above the result).
+  const [analyzedImageUrl, setAnalyzedImageUrl] = useState(null)
+
+  // Revoke object URL when it changes or on unmount to avoid memory leaks.
+  useEffect(() => {
+    return () => {
+      if (analyzedImageUrl) URL.revokeObjectURL(analyzedImageUrl)
+    }
+  }, [analyzedImageUrl])
 
   // handleSubmit — called by ArticleInput when the user submits text.
   // Makes the API call and updates state based on success or failure.
@@ -40,7 +46,30 @@ export default function Home() {
         || 'Something went wrong. Is the backend running?'
       setError(msg)
     } finally {
-      // Always turn off loading, whether the call succeeded or failed.
+      setLoading(false)
+    }
+  }
+
+  // handleSubmitImage — called by PhotoUpload when user clicks Analyze on an uploaded image.
+  async function handleSubmitImage(file) {
+    setError(null)
+    setResult(null)
+    if (analyzedImageUrl) {
+      URL.revokeObjectURL(analyzedImageUrl)
+      setAnalyzedImageUrl(null)
+    }
+    setAnalyzedImageUrl(URL.createObjectURL(file))
+    setLoading(true)
+    try {
+      const data = await analyzeImage(file)
+      setResult(data)
+    } catch (err) {
+      const msg = err.response?.data?.error
+        || err.response?.data?.image?.[0]
+        || err.message
+        || 'Something went wrong. Is the backend running?'
+      setError(msg)
+    } finally {
       setLoading(false)
     }
   }
@@ -59,18 +88,54 @@ export default function Home() {
 
       {/* Content area — input form + all conditional output panels */}
       <div className="content-area">
-        {/* ArticleInput: the textarea + submit button.
-            onSubmit is our handleSubmit function; loading disables the form. */}
-        <ArticleInput onSubmit={handleSubmit} loading={loading} />
+        <div className="hero-pills hero-pills-above-input">
+          <button
+            type="button"
+            className={`pill pill-article ${mode === 'article' ? 'pill-active' : ''}`}
+            onClick={() => {
+              setMode('article')
+              if (analyzedImageUrl) {
+                URL.revokeObjectURL(analyzedImageUrl)
+                setAnalyzedImageUrl(null)
+              }
+            }}
+          >
+            Article
+          </button>
+          <button
+            type="button"
+            className={`pill pill-photo ${mode === 'photo' ? 'pill-active' : ''}`}
+            onClick={() => setMode('photo')}
+          >
+            Photo
+          </button>
+        </div>
+
+        {mode === 'article' && (
+          <ArticleInput onSubmit={handleSubmit} loading={loading} />
+        )}
+        {mode === 'photo' && (
+          <PhotoUpload onSubmit={handleSubmitImage} loading={loading} />
+        )}
 
         {/* Loading indicator: shown only while the API call is in flight */}
         {loading && (
-          <div className="status-msg">Analyzing article...</div>
+          <div className="status-msg">
+            {mode === 'photo' ? 'Analyzing image...' : 'Analyzing article...'}
+          </div>
         )}
 
         {/* Error message: shown only if the API call failed */}
         {error && (
           <div className="error-msg">{error}</div>
+        )}
+
+        {/* Photo that was analyzed — shown above result when in photo mode */}
+        {result && !error && mode === 'photo' && analyzedImageUrl && (
+          <div className="analyzed-photo-wrap">
+            <span className="analyzed-photo-label">Analyzed image</span>
+            <img src={analyzedImageUrl} alt="Analyzed" className="analyzed-photo-img" />
+          </div>
         )}
 
         {/* ResultCard: shown only when we have a successful result and no error */}

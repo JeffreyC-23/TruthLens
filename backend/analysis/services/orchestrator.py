@@ -6,12 +6,13 @@
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from .gpt_agent import analyze as gpt_analyze
-from .gemini_agent import analyze as gemini_analyze
-from .claude_agent import analyze as claude_analyze
+from .gpt_agent import analyze as gpt_analyze, analyze_image as gpt_analyze_image
+from .gemini_agent import analyze as gemini_analyze, analyze_image as gemini_analyze_image
+from .claude_agent import analyze as claude_analyze, analyze_image as claude_analyze_image
 
 # All active agents. Add or remove agents here — nothing else needs to change.
 AGENTS = [gpt_analyze, gemini_analyze, claude_analyze]
+IMAGE_AGENTS = [gpt_analyze_image, gemini_analyze_image, claude_analyze_image]
 
 # Label severity order — used to resolve disagreements between agents.
 # Higher index = more severe.
@@ -20,11 +21,40 @@ LABEL_SEVERITY = ['Reliable', 'Potentially Misleading', 'Likely False']
 
 def run_analysis(text: str) -> dict:
     """
-    Main entry point for credibility analysis.
+    Main entry point for credibility analysis (text).
     Runs all agents in parallel and returns an aggregated verdict.
     """
     results = _run_parallel(text)
     return _aggregate(results)
+
+
+def run_analysis_image(image_b64: str, mime_type: str) -> dict:
+    """
+    Entry point for image credibility analysis.
+    Runs all vision-capable agents in parallel and returns an aggregated verdict.
+    """
+    results = _run_parallel_image(image_b64, mime_type)
+    return _aggregate(results)
+
+
+def _run_parallel_image(image_b64: str, mime_type: str) -> list:
+    """Run every image agent concurrently."""
+    results = []
+    import logging
+    with ThreadPoolExecutor(max_workers=len(IMAGE_AGENTS)) as pool:
+        futures = {
+            pool.submit(agent, image_b64, mime_type): getattr(agent, '__name__', 'unknown')
+            for agent in IMAGE_AGENTS
+        }
+        for future in as_completed(futures):
+            agent_name = futures[future]
+            try:
+                results.append(future.result())
+            except Exception as e:
+                logging.getLogger(__name__).warning('Agent %s failed: %s', agent_name, e)
+    if not results:
+        raise RuntimeError('All analysis agents failed. Cannot produce a result.')
+    return results
 
 
 def _run_parallel(text: str) -> list:

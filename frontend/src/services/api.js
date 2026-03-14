@@ -15,10 +15,17 @@ const api = axios.create({
 })
 
 // analyzeArticle — sends article text to POST /api/analyze/ and returns the result.
-// The backend validates the text, runs the AI analysis, and responds with:
-//   { label, stress_score, confidence, explanation, suspicious_claims, risky_phrases, recommendation }
-// Throws an axios error if the request fails, which Home.jsx catches and displays.
 export async function analyzeArticle(text) {
   const { data } = await api.post('/analyze/', { text })
+  return data
+}
+
+// analyzeImage — sends image file to POST /api/analyze-image/ (multipart). Same response shape as analyzeArticle.
+export async function analyzeImage(file) {
+  const formData = new FormData()
+  formData.append('image', file)
+  const { data } = await api.post('/analyze-image/', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
   return data
 }
