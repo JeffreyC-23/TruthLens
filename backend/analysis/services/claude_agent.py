@@ -73,3 +73,30 @@ def analyze(text: str) -> dict:
     # Tag the result so we know which agent produced it.
     result['agent'] = 'claude'
     return result
+
+
+IMAGE_PROMPT = """Analyze this image for credibility and misinformation. The image may be a screenshot of an article, a meme, an infographic, or other visual content. Assess whether it spreads false or misleading information. Return ONLY a valid JSON object with: "label", "stress_score", "confidence", "explanation", "suspicious_claims", "risky_phrases", "recommendation". Use the same scoring guide: 0-30 credible, 31-70 mixed, 71-100 strong misinformation signals."""
+
+
+def analyze_image(image_b64: str, mime_type: str) -> dict:
+    """Send image to Claude vision and return structured credibility result."""
+    client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
+    message = client.messages.create(
+        model=settings.ANTHROPIC_MODEL,
+        max_tokens=1024,
+        temperature=0.2,
+        system=SYSTEM_PROMPT,
+        messages=[{
+            'role': 'user',
+            'content': [
+                {'type': 'image', 'source': {'type': 'base64', 'media_type': mime_type, 'data': image_b64}},
+                {'type': 'text', 'text': IMAGE_PROMPT},
+            ],
+        }],
+    )
+    text = message.content[0].text.strip()
+    if text.startswith('```'):
+        text = text.split('\n', 1)[-1].rsplit('```', 1)[0]
+    result = json.loads(text.strip())
+    result['agent'] = 'claude'
+    return result

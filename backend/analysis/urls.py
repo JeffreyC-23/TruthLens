@@ -3,10 +3,9 @@
 #   POST /api/analyze/ → AnalyzeView
 
 from django.urls import path
-from .views import AnalyzeView
+from .views import AnalyzeView, AnalyzeImageView
 
 urlpatterns = [
-    # .as_view() converts the class-based AnalyzeView into a callable that Django can route to.
-    # The name='analyze' lets us reference this URL by name elsewhere in Django if needed.
     path('analyze/', AnalyzeView.as_view(), name='analyze'),
+    path('analyze-image/', AnalyzeImageView.as_view(), name='analyze-image'),
 ]
