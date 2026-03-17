@@ -7,7 +7,7 @@
 | Name | GitHub | Email |
 |------|--------|-------|
 | Jeffrey Castro | [@username](https://github.com/JeffreyC-23) | jeffrey.castro@sjsu.edu |
-| Name 2 | [@username](https://github.com/username) | name@sjsu.edu |
+| Quang Bao Ngan Tran | [@username] https://github.com/quangbaongantran-sudo| Quangbaongan.tran@sjsu.edu |
 | Name 3 | [@username](https://github.com/username) | name@sjsu.edu |
 | Name 4 | [@username](https://github.com/username) | name@sjsu.edu |
 
