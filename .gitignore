@@ -67,6 +67,7 @@ out/
 # VS Code
 .vscode/
 *.code-workspace
+.claude/
 
 # JetBrains (IntelliJ, PyCharm, WebStorm)
 .idea/
