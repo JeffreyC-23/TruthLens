@@ -1,4 +1,6 @@
 // components/ResultCard.jsx — Displays analysis results from all AI agents.
+// Shows each agent's independent result in its own card, then a merged consensus below.
+// Receives one prop: result — the full API response with { individual, consensus }.
 
 import { useEffect, useState } from 'react'
 import StressScore from './StressScore'
@@ -91,6 +93,7 @@ function LabelBadge({ label }) {
   )
 }
 
+// A single agent's independent result card — shown once per agent.
 function AgentCard({ data }) {
   const meta = AGENT_META[data.agent] || { label: data.agent.toUpperCase(), color: '#888' }
 
@@ -99,21 +102,26 @@ function AgentCard({ data }) {
       className="agent-card"
       style={{ '--agent-color': meta.color }}
     >
+      {/* Agent header — colored bar + name makes it instantly clear which AI this is */}
       <div className="agent-header">
         <span className="agent-name" style={{ color: meta.color }}>{meta.label}</span>
-        <span className="agent-tag">Independent</span>
+        <span className="agent-tag">Independent Analysis</span>
       </div>
 
       <div className="agent-body">
+        {/* Left: label + confidence */}
         <div>
           <LabelBadge label={data.label} />
           {data.confidence != null && (
             <p className="confidence-text">Confidence: {data.confidence}%</p>
           )}
         </div>
+
+        {/* Right: stress score */}
         <StressScore score={data.stress_score} />
       </div>
 
+      {/* Agent's explanation */}
       {data.explanation && (
         <p className="agent-explanation">{data.explanation}</p>
       )}
@@ -121,11 +129,13 @@ function AgentCard({ data }) {
   )
 }
 
+// The merged consensus section — shown below the individual agent cards.
 function ConsensusCard({ consensus }) {
   const { label, stress_score, confidence, explanation, suspicious_claims, risky_phrases, recommendation } = consensus
 
   return (
     <div className="result-card">
+      {/* Consensus header */}
       <div className="consensus-header">
         <span className="consensus-title">Consensus Verdict</span>
         <span className="consensus-sub">Aggregated from all agents</span>
@@ -178,23 +188,29 @@ function ConsensusCard({ consensus }) {
   )
 }
 
+// Root export — renders individual agent cards first, then the consensus card.
 export default function ResultCard({ result }) {
   const { individual, consensus } = result
 
   return (
     <div className="results-wrapper">
+
+      {/* Section label */}
       <div className="section-label">Independent AI Analysis</div>
 
+      {/* One card per agent */}
       <div className="agent-cards-row">
         {individual.map((agentResult, i) => (
           <AgentCard key={i} data={agentResult} />
         ))}
       </div>
 
+      {/* Divider */}
       <div className="consensus-divider">
         <span>Combined Verdict</span>
       </div>
 
+      {/* Merged consensus */}
       <ConsensusCard consensus={consensus} />
     </div>
   )
