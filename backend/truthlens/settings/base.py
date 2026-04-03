@@ -110,8 +110,15 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_CLASSES': [
         'rest_framework.throttling.AnonRateThrottle',
     ],
-    # 10 requests per minute per IP. Adjust as needed before deployment.
+    # Two-tier throttle strategy — both rates are configurable via environment variables:
+    #   anon          → THROTTLE_ANON_RATE  (global fallback, default 10/minute)
+    #   analysis_anon → THROTTLE_AI_RATE    (AI endpoints only, default 3/minute)
     'DEFAULT_THROTTLE_RATES': {
-        'anon': '10/minute',
+        'anon': os.environ.get('THROTTLE_ANON_RATE', '10/minute'),
+        'analysis_anon': os.environ.get('THROTTLE_AI_RATE', '3/minute'),
     },
+
+    # Custom exception handler returns a structured JSON body on 429 instead of
+    # DRF's default {"detail": "..."} format.
+    'EXCEPTION_HANDLER': 'truthlens.exceptions.throttle_exception_handler',
 }

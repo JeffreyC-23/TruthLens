@@ -7,8 +7,9 @@ import logging
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from rest_framework.throttling import AnonRateThrottle
 from rest_framework.parsers import MultiPartParser, FormParser
+
+from .throttles import AnalysisAnonRateThrottle
 
 from .serializers import AnalyzeRequestSerializer
 from .services.orchestrator import run_analysis, run_analysis_image
@@ -21,9 +22,9 @@ logger = logging.getLogger(__name__)
 
 
 class AnalyzeView(APIView):
-    # Enforce the rate limit defined in settings (DEFAULT_THROTTLE_RATES['anon']).
+    # Stricter AI-specific rate limit (DEFAULT_THROTTLE_RATES['analysis_anon']).
     # DRF automatically returns 429 Too Many Requests when the limit is exceeded.
-    throttle_classes = [AnonRateThrottle]
+    throttle_classes = [AnalysisAnonRateThrottle]
 
     def post(self, request):
         # Step 1: Validate the incoming request body using our serializer.
@@ -56,7 +57,7 @@ class AnalyzeView(APIView):
 
 class AnalyzeImageView(APIView):
     """Accept an image file (multipart), run vision agents, return same shape as text analysis."""
-    throttle_classes = [AnonRateThrottle]
+    throttle_classes = [AnalysisAnonRateThrottle]
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request):

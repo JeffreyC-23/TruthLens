@@ -1,7 +1,6 @@
 // components/ResultCard.jsx — Displays analysis results from all AI agents.
-// Shows each agent's independent result in its own card, then a merged consensus below.
-// Receives one prop: result — the full API response with { individual, consensus }.
 
+import { useEffect, useState } from 'react'
 import StressScore from './StressScore'
 
 const LABEL_STYLES = {
@@ -10,49 +9,111 @@ const LABEL_STYLES = {
   'Likely False':           { bg: '#fee2e2', color: '#b91c1c', border: '#fca5a5' },
 }
 
-// Visual identity per agent — color and display name.
-const AGENT_META = {
-  gpt:    { label: 'GPT-4o',              color: '#10a37f' },  // OpenAI green
-  gemini: { label: 'Gemini 2.5 Flash',    color: '#4285f4' },  // Google blue
-  claude: { label: 'Claude Haiku 4.5',    color: '#cc785c' },  // Anthropic clay
+const LABEL_DARK_STYLES = {
+  'Reliable':               { bg: 'rgba(21,128,61,0.15)',  color: '#4ade80', border: 'rgba(21,128,61,0.4)' },
+  'Potentially Misleading': { bg: 'rgba(161,98,7,0.15)',   color: '#fbbf24', border: 'rgba(161,98,7,0.4)' },
+  'Likely False':           { bg: 'rgba(185,28,28,0.15)',  color: '#f87171', border: 'rgba(185,28,28,0.4)' },
 }
 
-// A single agent's independent result card — shown once per agent.
+const AGENT_META = {
+  gpt:    { label: 'GPT-4o',           color: '#10a37f' },
+  gemini: { label: 'Gemini 2.5 Flash', color: '#4285f4' },
+  claude: { label: 'Claude Haiku 4.5', color: '#cc785c' },
+}
+
+// Verdict icons as SVG
+function IconCheck() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
+  )
+}
+
+function IconWarning() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+      <line x1="12" y1="9" x2="12" y2="13" />
+      <line x1="12" y1="17" x2="12.01" y2="17" />
+    </svg>
+  )
+}
+
+function IconX() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" />
+      <line x1="15" y1="9" x2="9" y2="15" />
+      <line x1="9" y1="9" x2="15" y2="15" />
+    </svg>
+  )
+}
+
+function IconInfo() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" />
+      <line x1="12" y1="16" x2="12" y2="12" />
+      <line x1="12" y1="8" x2="12.01" y2="8" />
+    </svg>
+  )
+}
+
+const LABEL_ICONS = {
+  'Reliable':               <IconCheck />,
+  'Potentially Misleading': <IconWarning />,
+  'Likely False':           <IconX />,
+}
+
+function useDark() {
+  const [isDark, setIsDark] = useState(() => document.body.classList.contains('dark'))
+  useEffect(() => {
+    const observer = new MutationObserver(() => setIsDark(document.body.classList.contains('dark')))
+    observer.observe(document.body, { attributes: true, attributeFilter: ['class'] })
+    return () => observer.disconnect()
+  }, [])
+  return isDark
+}
+
+function LabelBadge({ label }) {
+  const isDark = useDark()
+  const styles = (isDark ? LABEL_DARK_STYLES : LABEL_STYLES)[label]
+             || (isDark ? LABEL_DARK_STYLES : LABEL_STYLES)['Potentially Misleading']
+  return (
+    <span
+      className="label-badge"
+      style={{ background: styles.bg, color: styles.color, border: `1px solid ${styles.border}` }}
+    >
+      {LABEL_ICONS[label] || <IconWarning />}
+      {label}
+    </span>
+  )
+}
+
 function AgentCard({ data }) {
   const meta = AGENT_META[data.agent] || { label: data.agent.toUpperCase(), color: '#888' }
-  const labelStyle = LABEL_STYLES[data.label] || LABEL_STYLES['Potentially Misleading']
 
   return (
-    <div className="agent-card">
-      {/* Agent header — colored bar + name makes it instantly clear which AI this is */}
-      <div className="agent-header" style={{ borderLeftColor: meta.color }}>
+    <div
+      className="agent-card"
+      style={{ '--agent-color': meta.color }}
+    >
+      <div className="agent-header">
         <span className="agent-name" style={{ color: meta.color }}>{meta.label}</span>
-        <span className="agent-tag">Independent Analysis</span>
+        <span className="agent-tag">Independent</span>
       </div>
 
       <div className="agent-body">
-        {/* Left: label + confidence */}
         <div>
-          <span
-            className="label-badge"
-            style={{
-              background: labelStyle.bg,
-              color: labelStyle.color,
-              border: `1px solid ${labelStyle.border}`,
-            }}
-          >
-            {data.label}
-          </span>
+          <LabelBadge label={data.label} />
           {data.confidence != null && (
             <p className="confidence-text">Confidence: {data.confidence}%</p>
           )}
         </div>
-
-        {/* Right: stress score */}
         <StressScore score={data.stress_score} />
       </div>
 
-      {/* Agent's explanation */}
       {data.explanation && (
         <p className="agent-explanation">{data.explanation}</p>
       )}
@@ -60,15 +121,11 @@ function AgentCard({ data }) {
   )
 }
 
-// The merged consensus section — shown below the individual agent cards.
 function ConsensusCard({ consensus }) {
   const { label, stress_score, confidence, explanation, suspicious_claims, risky_phrases, recommendation } = consensus
-  const labelStyle = LABEL_STYLES[label] || LABEL_STYLES['Potentially Misleading']
 
   return (
     <div className="result-card">
-
-      {/* Consensus header */}
       <div className="consensus-header">
         <span className="consensus-title">Consensus Verdict</span>
         <span className="consensus-sub">Aggregated from all agents</span>
@@ -76,16 +133,7 @@ function ConsensusCard({ consensus }) {
 
       <div className="result-top">
         <div>
-          <span
-            className="label-badge"
-            style={{
-              background: labelStyle.bg,
-              color: labelStyle.color,
-              border: `1px solid ${labelStyle.border}`,
-            }}
-          >
-            {label}
-          </span>
+          <LabelBadge label={label} />
           {confidence != null && (
             <p className="confidence-text">Model confidence: {confidence}%</p>
           )}
@@ -122,36 +170,31 @@ function ConsensusCard({ consensus }) {
 
       {recommendation && (
         <div className="result-recommendation">
-          <strong>Recommendation:</strong> {recommendation}
+          <IconInfo />
+          <span><strong>Recommendation:</strong> {recommendation}</span>
         </div>
       )}
     </div>
   )
 }
 
-// Root export — renders individual agent cards first, then the consensus card.
 export default function ResultCard({ result }) {
   const { individual, consensus } = result
 
   return (
     <div className="results-wrapper">
-
-      {/* Section label */}
       <div className="section-label">Independent AI Analysis</div>
 
-      {/* One card per agent */}
       <div className="agent-cards-row">
         {individual.map((agentResult, i) => (
           <AgentCard key={i} data={agentResult} />
         ))}
       </div>
 
-      {/* Divider */}
       <div className="consensus-divider">
         <span>Combined Verdict</span>
       </div>
 
-      {/* Merged consensus */}
       <ConsensusCard consensus={consensus} />
     </div>
   )

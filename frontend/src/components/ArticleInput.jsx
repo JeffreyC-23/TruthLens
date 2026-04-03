@@ -1,49 +1,76 @@
-// components/ArticleInput.jsx — The text input form where users paste article text.
-// Receives two props from Home.jsx:
-//   onSubmit(text) — called when the user submits valid text
-//   loading       — boolean; disables the form while the API call is in progress
+// components/ArticleInput.jsx — Article text input with char count and polished UX.
 
 import { useState } from 'react'
 
+const MIN_CHARS = 50
+
+function IconArrowRight() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" width="16" height="16" aria-hidden="true">
+      <line x1="5" y1="12" x2="19" y2="12" />
+      <polyline points="12 5 19 12 12 19" />
+    </svg>
+  )
+}
+
 export default function ArticleInput({ onSubmit, loading }) {
-  // Local state: tracks what the user has typed into the textarea.
   const [text, setText] = useState('')
 
   function handleSubmit(e) {
-    e.preventDefault() // Prevent the browser from doing a full page reload on form submit
+    e.preventDefault()
     const trimmed = text.trim()
-    // Only call onSubmit if there's actual content — the button is also disabled below,
-    // but this is a safety check in case the form is submitted another way.
-    if (trimmed) onSubmit(trimmed)
+    if (trimmed.length >= MIN_CHARS) onSubmit(trimmed)
   }
 
-  return (
-    <form className="input-form" onSubmit={handleSubmit}>
-      {/* Controlled textarea: React owns the value, updates state on every keystroke */}
-      <textarea
-        className="article-textarea"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder="Paste article text here..."
-        rows={10}
-        disabled={loading} // Lock the textarea while analysis is running
-      />
+  const len     = text.trim().length
+  const ready   = len >= MIN_CHARS
+  const started = len > 0 && !ready
 
-      {/* Submit button: disabled while loading OR if text is under 50 chars.
-          The 50-char minimum matches the backend serializer's min_length validation. */}
+  return (
+    <form className="input-form" onSubmit={handleSubmit} noValidate>
+      <div className="textarea-wrap">
+        <textarea
+          className="article-textarea"
+          value={text}
+          onChange={e => setText(e.target.value)}
+          placeholder="Paste the article text here — news story, social media post, blog excerpt…"
+          rows={9}
+          disabled={loading}
+          aria-label="Article text"
+          aria-describedby={started ? 'input-hint' : undefined}
+        />
+      </div>
+
+      <div className="input-footer">
+        <p
+          id="input-hint"
+          className="input-hint"
+          aria-live="polite"
+        >
+          {started ? `${MIN_CHARS - len} more character${MIN_CHARS - len === 1 ? '' : 's'} needed` : '\u00A0'}
+        </p>
+        <span className={`char-count${ready ? ' char-ok' : ''}`} aria-live="polite" aria-label={`${len} characters`}>
+          {len.toLocaleString()} chars
+        </span>
+      </div>
+
       <button
         type="submit"
         className="analyze-btn"
-        disabled={loading || text.trim().length < 50}
+        disabled={loading || !ready}
       >
-        {/* Label switches to show progress while the API call is pending */}
-        {loading ? 'Analyzing...' : 'Analyze'}
+        {loading ? (
+          <>
+            <span className="btn-spinner" aria-hidden="true" />
+            Analyzing…
+          </>
+        ) : (
+          <>
+            Analyze
+            <IconArrowRight />
+          </>
+        )}
       </button>
-
-      {/* Inline hint: shows only when the user has started typing but hasn't hit 50 chars yet */}
-      {text.trim().length > 0 && text.trim().length < 50 && (
-        <p className="input-hint">Keep going — need at least 50 characters.</p>
-      )}
     </form>
   )
 }
