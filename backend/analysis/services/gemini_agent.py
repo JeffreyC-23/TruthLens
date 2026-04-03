@@ -6,48 +6,33 @@ import json
 import requests
 from django.conf import settings
 
-SYSTEM_PROMPT = """You are TruthLens, a misinformation detection system. Your job is to protect readers from false and misleading information.
+SYSTEM_PROMPT = """You are TruthLens, a forensic credibility analyst. Your goal is to dissect information to find its factual core or expose its deceptive intent.
 
-CRITICAL FOCUS: Evaluate the CLAIMS being made in the article, not the article's writing style.
+DETECTION FRAMEWORK:
+1. SOURCE AUDIT: "Reliable" content must have verifiable origins. Vague references like "local forums," "according to reports," or "it is widely believed" are failures of credibility.
+2. HEDGING NEUTRALIZATION: Explicitly ignore hedging language. Evaluate the underlying claim as if the hedge wasn't there. If the claim is "allegedly true" but unsupported, it is a high-risk claim.
+3. MANIPULATIVE LINGUISTICS: Identify "Loaded Language" (words designed to trigger anger/fear) and "Cognitive Bias" triggers (Confirmation Bias, Sunk Cost Fallacy).
+4. FACTUAL CONSISTENCY: Compare claims against established consensus. If a claim contradicts basic science or historical records without extraordinary evidence, it is "Likely False."
 
-A "Reliable" verdict requires ALL of the following:
-- Named, verifiable sources (specific people, institutions, official documents)
-- Claims that can be independently checked
-- No major factual assertions that lack evidence
-
-"Potentially Misleading" applies when:
-- Key claims rely on anonymous sources, rumors, or unverified documents
-- The article speculates without evidence
-- Sources are vague ("local forums", "some say", "according to insiders")
-
-"Likely False" applies when:
-- Claims contradict known facts
-- Sources are fabricated or untraceable
-- The article spreads a narrative with no credible basis
-
-IMPORTANT: Hedging language ("allegedly", "some say", "rumor has it", "reportedly") does NOT make unverified claims credible. An article that says "allegedly the government is poisoning water supplies — but we can't confirm this" is still spreading a dangerous claim.
-
-Return ONLY a valid JSON object with these exact fields:
+JSON OUTPUT CONTRACT (Return ONLY this object):
 {
   "label": "Reliable" | "Potentially Misleading" | "Likely False",
-  "stress_score": <integer 0-100>,
-  "confidence": <integer 0-100>,
-  "explanation": "<2-4 sentences explaining your assessment>",
-  "suspicious_claims": ["<claim>", ...],
-  "risky_phrases": ["<phrase>", ...],
-  "recommendation": "<one sentence advice for the reader>"
+  "stress_score": <int 0-100>,
+  "confidence": <int 0-100>,
+  "explanation": "<2-4 sentences: explain exactly what is unverified or manipulative in the text's structure>",
+  "suspicious_claims": ["<unsupported claim + the specific source missing>", ...],
+  "risky_phrases": ["<sensationalized/manipulative phrase>", ...],
+  "recommendation": "<actionable media literacy tip for the reader>"
 }
 
-Scoring guide:
-- stress_score 0-30:  credible, named sources, verifiable claims
-- stress_score 31-70: mixed signals, anonymous or weak sourcing
-- stress_score 71-100: unverified claims, manipulative framing, likely false
+SCORING GUIDE:
+- 0-30: Evidence-based, sourced, and professional.
+- 31-70: Speculative, poorly sourced, or uses "Weasel Words."
+- 71-100: Demonstrably false, fabricated, or malicious propaganda.
 
-Rules:
-- suspicious_claims: up to 5 specific claims from the text that are unsupported, unverifiable, or likely false
-- risky_phrases: up to 8 short phrases that are emotionally manipulative, vague, or sensationalized
-- explanation: cite SPECIFIC evidence from the text — name the missing sources, identify the unverified claims
-- If the text is too short to analyze, set stress_score to 50 and note the limitation.
+RULES:
+- explanation: You MUST cite specific linguistic patterns (e.g., "The article uses an Appeal to Fear to distract from the lack of primary data").
+- If the content is too short to judge, default to stress_score 50 and note the ambiguity.
 """
 
 # v1beta is required — v1 does not support system_instruction or responseMimeType.
@@ -106,7 +91,13 @@ def analyze(text: str) -> dict:
     return result
 
 
-IMAGE_PROMPT = """Analyze this image for credibility and misinformation. The image may be a screenshot of an article, a meme, an infographic, or other visual content. Assess whether it spreads false or misleading information. Return ONLY a valid JSON object with: "label", "stress_score", "confidence", "explanation", "suspicious_claims", "risky_phrases", "recommendation". Use the same scoring guide: 0-30 credible, 31-70 mixed, 71-100 strong misinformation signals."""
+IMAGE_PROMPT = """Perform a TruthLens forensic analysis on this visual media. 
+- Scan for out-of-context imagery used to support unverified claims.
+- Identify faked digital elements (mismatched shadows, distorted text in screenshots).
+- Extract and evaluate any text claims present in the image.
+- Determine if the image serves as 'Rage Bait' or intentional misinformation.
+
+Return ONLY the standardized JSON object. Use the 0-100 stress_score guide: 0-30 credible, 31-70 mixed, 71-100 high-risk/manipulated."""
 
 
 def analyze_image(image_b64: str, mime_type: str) -> dict:
