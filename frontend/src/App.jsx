@@ -4,9 +4,13 @@
 
 import { useState, useEffect } from 'react'
 import Home from './pages/Home'
+import Login from './pages/Login'
 import './App.css'
 
 function App() {
+  // After Login succeeds, show the main analyzer (Home).
+  const [authed, setAuthed] = useState(false)
+
   // dark is true when dark mode is active.
   // Initialize from localStorage so the preference survives page refreshes.
   const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
@@ -45,7 +49,7 @@ function App() {
         </div>
       </nav>
 
-      <Home />
+      {authed ? <Home /> : <Login onSuccess={() => setAuthed(true)} />}
     </div>
   )
 }
