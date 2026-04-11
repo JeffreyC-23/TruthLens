@@ -22,8 +22,3 @@ export async function analyzeArticle(text) {
   const { data } = await api.post('/analyze/', { text })
   return data
 }
-
-export async function checkLogin(username, password) {
-  const { data } = await api.post('/login/', { username, password })
-  return data
-}

@@ -441,11 +441,3 @@ body.dark .consensus-divider::before,
 body.dark .consensus-divider::after { background: #2a2a2a; }
 body.dark .consensus-title { color: #f0f0f0; }
 body.dark .section-label { color: #555; }
-
-
-/*login Assets*/
-.button-container {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}

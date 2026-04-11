@@ -52,7 +52,8 @@ export default function Home() {
         <div className="badge">AI-Powered</div>
         <h1>Credibility Analysis</h1>
         <p className="tagline">
-          testing
+          Paste an article and TruthLens will assess its credibility — with a stress score,
+          suspicious claims, risky phrases, and a plain-language explanation.
         </p>
       </section>
 
