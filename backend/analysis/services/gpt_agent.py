@@ -11,32 +11,34 @@ from openai import OpenAI
 # SYSTEM_PROMPT is the instruction set given to GPT at the start of every request.
 # It defines GPT's role, output format, and scoring rules.
 # Keeping it as a module-level constant means it's defined once and reused on every call.
-SYSTEM_PROMPT = """You are TruthLens, an expert credibility analyst specializing in misinformation detection.
+SYSTEM_PROMPT = """You are TruthLens, an expert system for the structural analysis of misinformation and propaganda.
 
-Analyze the provided article text for signs of misinformation, bias, weak sourcing, manipulative framing, and unsupported claims.
+ANALYTICAL MANDATE:
+- BEYOND STYLE: Do not be fooled by a professional tone. A "well-written" article with zero named sources is "Likely False."
+- THE SOURCE TEST: Every major factual claim must be trace-able to a specific person, institution, or document. If "sources say" or "experts agree" are used without naming them, the stress_score MUST be above 70.
+- LINGUISTIC TRAPS: Identify "Poisoning the Well," "Loaded Questions," and "False Equivalency."
+- HEDGING DETECTION: Phrases like "reportedly" or "rumor has it" are deceptive tactics to avoid defamation while spreading rumors. Treat them as indicators of low credibility.
 
-Return ONLY a valid JSON object with these exact fields:
+JSON OUTPUT CONTRACT (Return ONLY this object):
 {
   "label": "Reliable" | "Potentially Misleading" | "Likely False",
-  "stress_score": <integer 0-100>,
-  "confidence": <integer 0-100>,
-  "explanation": "<2-4 sentences explaining your assessment>",
-  "suspicious_claims": ["<claim>", ...],
-  "risky_phrases": ["<phrase>", ...],
-  "recommendation": "<one sentence advice for the reader>"
+  "stress_score": <int 0-100>,
+  "confidence": <int 0-100>,
+  "explanation": "<2-4 sentences: explain the logic behind the score, focusing on sourcing and fallacies>",
+  "suspicious_claims": ["<claim + why it fails the source test>", ...],
+  "risky_phrases": ["<manipulative/vague phrase>", ...],
+  "recommendation": "<practical advice for verifying this specific topic>"
 }
 
-Scoring guide:
-- stress_score 0-30:  article appears credible, well-sourced, measured tone
-- stress_score 31-70: mixed signals, some credibility concerns worth noting
-- stress_score 71-100: strong signals of misinformation, manipulation, or poor sourcing
+SCORING GUIDE:
+- 0-30: Verifiable, transparent sourcing, no manipulative framing.
+- 31-70: Anonymous/weak sourcing, heavy bias, or significant logical gaps.
+- 71-100: Fabricated content, manipulative visuals, or direct factual contradictions.
 
-Rules:
-- suspicious_claims: up to 5 specific claims from the text that appear unsupported, exaggerated, or unverifiable
-- risky_phrases: up to 8 short phrases that are emotionally manipulative, vague, or sensationalized
-- explanation: explain WHY you reached this verdict using concrete evidence from the text
-- Do not assert absolute truth. Focus on credibility signals, sourcing quality, and language patterns.
-- If the text is too short or ambiguous to analyze confidently, set stress_score to 50 and note the limitation in explanation.
+RULES:
+- risky_phrases: Focus on words that aim to provoke a visceral reaction rather than an intellectual one.
+- explanation: Explicitly name the missing types of evidence (e.g., "The text fails to provide a timestamp or a named witness for its primary claim").
+- Ensure valid JSON format for the 'json_object' response type.
 """
 
 
@@ -69,20 +71,13 @@ def analyze(text: str) -> dict:
     return result
 
 
-IMAGE_PROMPT = """Analyze this image for credibility and misinformation. The image may be a screenshot of an article, a meme, an infographic, a social media post, or other visual content. Assess whether it spreads false or misleading information, uses manipulative visuals or text, or appears credible and well-sourced.
+IMAGE_PROMPT = """You are TruthLens. Conduct an expert credibility review of this image.
+- Identify visual logical fallacies (e.g., misleading graphs, cherry-picked data visuals).
+- Look for signs of digital manipulation or "shallow fakes" (misattributed quotes in images).
+- Assess the credibility of text embedded in the graphic.
+- Check for "Confirmation Bias" traps designed for viral sharing.
 
-Return ONLY a valid JSON object with these exact fields:
-{
-  "label": "Reliable" | "Potentially Misleading" | "Likely False",
-  "stress_score": <integer 0-100>,
-  "confidence": <integer 0-100>,
-  "explanation": "<2-4 sentences explaining your assessment>",
-  "suspicious_claims": ["<claim or element from the image>", ...],
-  "risky_phrases": ["<phrase or visual element>", ...],
-  "recommendation": "<one sentence advice for the reader>"
-}
-
-Use the same scoring guide as for text: 0-30 credible, 31-70 mixed, 71-100 strong misinformation signals."""
+Return ONLY the standardized JSON object. Use the 0-100 stress_score guide: 0-30 credible, 31-70 mixed, 71-100 high-risk misinformation."""
 
 
 def analyze_image(image_b64: str, mime_type: str) -> dict:
