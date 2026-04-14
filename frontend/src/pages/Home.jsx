@@ -3,9 +3,10 @@
 import { useState, useEffect } from 'react'
 import ArticleInput from '../components/ArticleInput'
 import PhotoUpload from '../components/PhotoUpload'
+import UrlInput from '../components/UrlInput'
 import ResultCard from '../components/ResultCard'
 import SkeletonResults from '../components/SkeletonResults'
-import { analyzeArticle, analyzeImage } from '../services/api'
+import { analyzeArticle, analyzeImage, analyzeUrl } from '../services/api'
 
 function IconArticle() {
   return (
@@ -25,6 +26,15 @@ function IconPhoto() {
       <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
       <circle cx="8.5" cy="8.5" r="1.5" />
       <polyline points="21 15 16 10 5 21" />
+    </svg>
+  )
+}
+
+function IconLink() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M10 13a5 5 0 0 1 7.07 0l.71.71a5 5 0 0 1-7.07 7.07l-.71-.71" />
+      <path d="M14 11a5 5 0 0 0-7.07 0l-.71.71a5 5 0 0 0 7.07 7.07l.71-.71" />
     </svg>
   )
 }
@@ -112,6 +122,23 @@ export default function Home() {
     } finally { setLoading(false) }
   }
 
+  async function handleSubmitUrl(pageUrl) {
+    setError(null); setResult(null)
+    if (analyzedImageUrl) { URL.revokeObjectURL(analyzedImageUrl); setAnalyzedImageUrl(null) }
+    setLoading(true)
+    try {
+      const data = await analyzeUrl(pageUrl)
+      setResult(data)
+    } catch (err) {
+      setError(
+        err.response?.data?.error
+        || err.response?.data?.url?.[0]
+        || err.message
+        || 'Something went wrong. Is the backend running?'
+      )
+    } finally { setLoading(false) }
+  }
+
   return (
     <main className="main">
       <section className="hero" aria-label="Hero">
@@ -123,7 +150,7 @@ export default function Home() {
           <span className="hero-accent">Credibility</span> Analysis
         </h1>
         <p className="tagline">
-          Paste an article or upload an image — TruthLens runs three independent AI agents
+          Paste text, drop a link, or upload an image — TruthLens runs three independent AI agents
           in parallel and delivers a consensus verdict with stress scores and suspicious claims.
         </p>
 
@@ -162,6 +189,18 @@ export default function Home() {
           </button>
           <button
             type="button"
+            className={`pill${mode === 'url' ? ' pill-active' : ''}`}
+            onClick={() => {
+              setMode('url')
+              if (analyzedImageUrl) { URL.revokeObjectURL(analyzedImageUrl); setAnalyzedImageUrl(null) }
+            }}
+            aria-pressed={mode === 'url'}
+          >
+            <IconLink />
+            URL
+          </button>
+          <button
+            type="button"
             className={`pill${mode === 'photo' ? ' pill-active' : ''}`}
             onClick={() => setMode('photo')}
             aria-pressed={mode === 'photo'}
@@ -172,14 +211,25 @@ export default function Home() {
         </div>
 
         {mode === 'article' && <ArticleInput onSubmit={handleSubmit} loading={loading} />}
+        {mode === 'url' && <UrlInput onSubmit={handleSubmitUrl} loading={loading} />}
         {mode === 'photo'   && <PhotoUpload onSubmit={handleSubmitImage} loading={loading} />}
 
         {/* Skeleton loader while waiting */}
         {loading && !result && !error && (
-          <div role="status" aria-live="polite" aria-label={mode === 'photo' ? 'Analyzing image' : 'Analyzing article'}>
+          <div
+            role="status"
+            aria-live="polite"
+            aria-label={
+              mode === 'photo' ? 'Analyzing image' : mode === 'url' ? 'Fetching URL and analyzing' : 'Analyzing article'
+            }
+          >
             <div className="status-msg">
               <span className="status-spinner" aria-hidden="true" />
-              {mode === 'photo' ? 'Analyzing image with 3 AI models…' : 'Analyzing article with 3 AI models…'}
+              {mode === 'photo'
+                ? 'Analyzing image with 3 AI models…'
+                : mode === 'url'
+                  ? 'Fetching page and analyzing with 3 AI models…'
+                  : 'Analyzing article with 3 AI models…'}
             </div>
             <SkeletonResults />
           </div>
