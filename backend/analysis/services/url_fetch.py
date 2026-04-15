@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import ipaddress
+import json
 import logging
 import re
 import socket
@@ -14,7 +15,9 @@ import requests
 
 logger = logging.getLogger(__name__)
 
-MAX_FETCH_BYTES = 2 * 1024 * 1024  # 2 MB raw HTML
+# News / video article pages often ship multi‑MB HTML (embeds, JSON-LD, scripts).
+# We cap download size for memory/DoS safety, then truncate instead of failing for HTML.
+MAX_FETCH_BYTES = 6 * 1024 * 1024  # 6 MB raw response
 REQUEST_TIMEOUT = 20
 
 DEFAULT_HEADERS = {
@@ -25,6 +28,24 @@ DEFAULT_HEADERS = {
     'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
     'Accept-Language': 'en-US,en;q=0.9',
 }
+
+# JSON-LD subtrees that are almost never substantive article body (nav, site chrome).
+_SKIP_JSON_LD_TYPES = frozenset({'BreadcrumbList', 'ItemList', 'SiteNavigationElement'})
+
+_JSON_LD_TEXT_KEYS = frozenset({
+    'headline',
+    'description',
+    'articleBody',
+    'alternativeHeadline',
+    'abstract',
+})
+
+_LD_SCRIPT_RE = re.compile(
+    r'<script[^>]*\btype\s*=\s*["\']application/ld\+json["\'][^>]*>(.*?)</script>',
+    re.I | re.DOTALL,
+)
+
+_TITLE_RE = re.compile(r'<title[^>]*>([^<]+)</title>', re.I)
 
 
 def _is_blocked_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
@@ -78,6 +99,141 @@ def html_to_text(html: str) -> str:
     return text.strip()
 
 
+def _json_ld_collect(node: object, out: list[str]) -> None:
+    if isinstance(node, dict):
+        types = node.get('@type')
+        if isinstance(types, str):
+            type_set = {types}
+        elif isinstance(types, list):
+            type_set = {t for t in types if isinstance(t, str)}
+        else:
+            type_set = set()
+        if type_set & _SKIP_JSON_LD_TYPES:
+            return
+        for key in _JSON_LD_TEXT_KEYS:
+            val = node.get(key)
+            if isinstance(val, str) and len(val.strip()) > 15:
+                out.append(unescape(val.strip()))
+        for v in node.values():
+            _json_ld_collect(v, out)
+    elif isinstance(node, list):
+        for item in node:
+            _json_ld_collect(item, out)
+
+
+def _extract_json_ld_text(html: str) -> str:
+    parts: list[str] = []
+    for m in _LD_SCRIPT_RE.finditer(html):
+        raw = m.group(1).strip()
+        if not raw:
+            continue
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            logger.debug('Skipping invalid JSON-LD')
+            continue
+        collected: list[str] = []
+        if isinstance(data, dict):
+            _json_ld_collect(data, collected)
+        elif isinstance(data, list):
+            for el in data:
+                _json_ld_collect(el, collected)
+        seen: set[str] = set()
+        for s in collected:
+            key = ' '.join(s.split()).lower()
+            if key not in seen:
+                seen.add(key)
+                parts.append(s)
+    return '\n\n'.join(parts)
+
+
+def _meta_tag_content(html: str, attr: str, key: str) -> str | None:
+    esc = re.escape(key)
+    patterns = (
+        rf'<meta\b[^>]*\b{attr}=["\']{esc}["\'][^>]*\bcontent=["\']([^"\']*)["\']',
+        rf'<meta\b[^>]*\bcontent=["\']([^"\']*)["\'][^>]*\b{attr}=["\']{esc}["\']',
+    )
+    for pat in patterns:
+        mm = re.search(pat, html, re.I)
+        if mm:
+            t = unescape(mm.group(1)).strip()
+            if t:
+                return t
+    return None
+
+
+def _extract_meta_bundle(html: str) -> str:
+    lines: list[str] = []
+    seen: set[str] = set()
+    for attr, key in (
+        ('property', 'og:title'),
+        ('property', 'og:description'),
+        ('name', 'twitter:title'),
+        ('name', 'twitter:description'),
+        ('name', 'description'),
+    ):
+        val = _meta_tag_content(html, attr, key)
+        if not val or len(val) < 5:
+            continue
+        norm = ' '.join(val.split()).lower()
+        if norm in seen:
+            continue
+        seen.add(norm)
+        lines.append(val)
+    return '\n\n'.join(lines)
+
+
+def _extract_document_title(html: str) -> str | None:
+    m = _TITLE_RE.search(html)
+    if not m:
+        return None
+    t = unescape(m.group(1)).strip()
+    return t or None
+
+
+def _merge_structured_and_visible_text(html: str) -> str:
+    """
+    Many news and video pages put the real headline/summary in JSON-LD or Open Graph
+    tags inside <script> and <meta>, while visible HTML is mostly navigation. Strip
+    scripts for body text but merge structured fields first so analysis sees them.
+    """
+    structured_chunks: list[str] = []
+    seen_norm: set[str] = set()
+
+    def _add_struct(block: str) -> None:
+        block = block.strip()
+        if len(block) < 12:
+            return
+        norm = ' '.join(block.split()).lower()
+        if norm in seen_norm:
+            return
+        seen_norm.add(norm)
+        structured_chunks.append(block)
+
+    title = _extract_document_title(html)
+    if title:
+        _add_struct(title)
+    ld = _extract_json_ld_text(html)
+    if ld:
+        for piece in re.split(r'\n\s*\n+', ld):
+            _add_struct(piece)
+    meta = _extract_meta_bundle(html)
+    if meta:
+        for piece in re.split(r'\n\s*\n+', meta):
+            _add_struct(piece)
+
+    body = html_to_text(html)
+    parts: list[str] = []
+    if structured_chunks:
+        parts.append(
+            'Primary content (page title, JSON-LD, and meta / Open Graph summaries):\n'
+            + '\n\n'.join(structured_chunks)
+        )
+    if body:
+        parts.append('Visible page text (may include navigation and UI labels):\n' + body)
+    return '\n\n'.join(parts).strip()
+
+
 def fetch_page_text(url: str) -> tuple[str | None, str | None]:
     """
     Fetch URL and return extracted text, or (None, user_safe_error).
@@ -102,12 +258,15 @@ def fetch_page_text(url: str) -> tuple[str | None, str | None]:
             ctype_header = resp.headers.get('Content-Type') or ''
             ctype = ctype_header.split(';')[0].strip().lower()
             raw = b''
+            truncated = False
             for chunk in resp.iter_content(chunk_size=65536):
                 if not chunk:
                     continue
                 raw += chunk
                 if len(raw) > MAX_FETCH_BYTES:
-                    return None, 'Page is too large to analyze.'
+                    raw = raw[:MAX_FETCH_BYTES]
+                    truncated = True
+                    break
 
             charset = 'utf-8'
             if 'charset=' in ctype_header:
@@ -119,10 +278,17 @@ def fetch_page_text(url: str) -> tuple[str | None, str | None]:
             except LookupError:
                 decoded = raw.decode('utf-8', errors='replace')
 
+            looks_markup = (not ctype) or ('html' in ctype) or ('xml' in ctype)
+            if truncated and not looks_markup:
+                return None, 'This URL returns a very large non-HTML file. Try an article page or paste the text.'
+
             if ctype and 'html' not in ctype and 'xml' not in ctype:
                 return decoded.strip(), None
 
-            return html_to_text(decoded), None
+            text = _merge_structured_and_visible_text(decoded)
+            if truncated and text:
+                logger.info('URL fetch truncated at %s bytes; extracted text length=%s', MAX_FETCH_BYTES, len(text))
+            return text, None
     except requests.HTTPError as e:
         code = e.response.status_code if e.response is not None else None
         if code == 404:
