@@ -6,10 +6,10 @@
 
 | Name | GitHub | Email |
 |------|--------|-------|
-| Jeffrey Castro | [@username](https://github.com/JeffreyC-23) | jeffrey.castro@sjsu.edu |
-| Name 2 | [@username](https://github.com/username) | name@sjsu.edu |
-| Name 3 | [@username](https://github.com/username) | name@sjsu.edu |
-| Name 4 | [@username](https://github.com/username) | name@sjsu.edu |
+| Jeffrey Castro | [JeffreyC-23](https://github.com/JeffreyC-23) | jeffrey.castro@sjsu.edu |
+| Ali Halmamat | [mr-uyghur](https://github.com/mr-uyghur) | ali.halmamat@sjsu.edu|
+| Brian Tran | [meachadue](https://github.com/meachadue) | brian.tran02@sjsu.edu |
+| Quang Bao Ngan Tran | [@username](https://github.com/username) | quangbaongan.tran@sjsu.edu |
 
 **Advisor:** [Charan Bhaskar]
 

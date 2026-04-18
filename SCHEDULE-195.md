@@ -13,8 +13,8 @@
 | Date | Duration | Format | Attendees | Summary | Action Items |
 |------|----------|--------|-----------|---------|--------------|
 | 02/03| 15-20min | Remote |    All    | To introduce ourselves and plan out the project| Finalize and pick a project 
-| | | In-person / Remote | | | |
-| | | In-person / Remote | | | |
+| 03/17 | 60 min  | Remote |    All    | Provided prototype demo to advisor   | Decided on additional features as per advisor suggestion
+| 04/14 | 30min   | Remote |    All    | Discussed feasibility and testing results | Continue on development tasks and continue model testing. 
 | | | In-person / Remote | | | |
 | | | In-person / Remote | | | |
 | | | In-person / Remote | | | |
@@ -33,9 +33,10 @@
 |------|----------|--------|-----------|---------|--------------|
 | 02/01 | 5mins   | Remote | Everyone  | introduction| brainstorm ideas
 | 02/10 | 15mins  | Remote | Everyone  | Collaboration on Project slide| finished the slides
+| 02/13 | 20mins  | Remote | Ali, Jeffery| Brainstorm about deployment to public
 | 02/20 | 20mins  | Remote | Everyone  | Expand the idea into a working project| Take on tasks for the project
-|  | In-person / Remote | | | |
-| | | In-person / Remote | | | |
+| 03/17 | 60mins  | Remote | Everyone  | Setup workspace for all members  | Continue development tasks 
+| 04/14 | 30mins  | Remote | Jeffery, Brian| Discussed security implementation | Decided to proceed with supabase as a platform|
 | | | In-person / Remote | | | |
 | | | In-person / Remote | | | |
 | | | In-person / Remote | | | |
@@ -52,50 +53,57 @@
 
 ## Meeting Notes
 
-### [Date] - [Advisor/Team] Meeting
+### [02/03] - [Advisor] Meeting
 
 **Attendees:**
+-Everyone
 
 **Discussion:**
--
+-Brief introduction of team members
+-Introduction of problem statement and project proposal
 
 **Decisions:**
--
-
-**Action Items:**
-- [ ] [Task] - [Owner] - [Due]
-- [ ] [Task] - [Owner] - [Due]
+-Scope of deliverable being a website application
+-Use of multiple AI models and other open source resources
+-Parallel project development structure
 
 ---
 
-### [Date] - [Advisor/Team] Meeting
+### [03/17] - [Advisor] Meeting
 
 **Attendees:**
-
+-Everyone
 **Discussion:**
--
+-Provided live demo to advisor 
+-Dicussed deployment plans at scale, how to handle user traffic/costs associated
 
 **Decisions:**
--
+-Product to be use a paid model for paying users
+-User login/data storage system will need to be implemented 
 
 **Action Items:**
-- [ ] [Task] - [Owner] - [Due]
-- [ ] [Task] - [Owner] - [Due]
+- [ ] [Continue Development and Debugging]
+- [ ] [Being testing of AI models] 
+- [ ] [Research and being implementation of Login System]
 
 ---
 
-### [Date] - [Advisor/Team] Meeting
+### [04/14] - [Advisor] Meeting
 
 **Attendees:**
-
+-Everyone
 **Discussion:**
--
+-Status update on current development/additional features added
+-Discussed feasibility of project for continued development in 195B
 
 **Decisions:**
--
+-Additional quality of features to be implemented.
+-Login feature implementation to be done through SupaBase instead of own solution
+-Project is deemed feasible 
+
 
 **Action Items:**
-- [ ] [Task] - [Owner] - [Due]
+- [ ] [Begin SupaBase implementation]
 - [ ] [Task] - [Owner] - [Due]
 
 ---
