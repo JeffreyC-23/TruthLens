@@ -4,7 +4,7 @@
 
 | Name | GitHub | Email |
 |------|--------|-------|
-| Ali Halmamat | [@username](https://github.com/username) | name@sjsu.edu |
+| Ali Halmamat | [@mr-uyghur](https://github.com/mr-uyghur) | ali.halmamat@sjsu.edu |
 | Jeffrey Castro | [@JeffreyC-23](https://github.com/JeffreyC-23) | jeffrey.castro@sjsu.edu |
 | [Name 3] | [@username](https://github.com/username) | name@sjsu.edu |
 | [Name 4] | [@username](https://github.com/username) | name@sjsu.edu |
