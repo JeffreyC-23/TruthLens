@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TruthLens — Results</title>
+  <link rel="stylesheet" href="results.css" />
+</head>
+<body>
+  <header class="top">
+    <h1>TruthLens</h1>
+    <p class="sub">Analysis of your selection</p>
+  </header>
+
+  <section id="snippet-wrap" class="snippet-wrap hidden">
+    <h2>Selected text</h2>
+    <pre id="snippet" class="snippet"></pre>
+  </section>
+
+  <section id="error-wrap" class="error-wrap hidden">
+    <p id="error-msg"></p>
+    <p class="hint">Tip: set your API URL in the extension’s Options if the backend is not on localhost.</p>
+  </section>
+
+  <main id="results-main" class="hidden"></main>
+
+  <footer class="foot">
+    <a id="opts-link" href="options.html" target="_blank">Options</a>
+  </footer>
+
+  <script src="results.js"></script>
+</body>
+</html>

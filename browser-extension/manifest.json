@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "TruthLens — Analyze selection",
+  "version": "1.0.0",
+  "description": "Highlight text on any page, right-click, and run TruthLens credibility analysis.",
+  "permissions": ["contextMenus", "storage"],
+  "host_permissions": [
+    "http://127.0.0.1:8000/*",
+    "http://localhost:8000/*"
+  ],
+  "optional_host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "TruthLens",
+    "default_popup": "popup.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "truthlens-analyze@group-project-machine-ai",
+      "strict_min_version": "109.0"
+    }
+  }
+}
