@@ -6,7 +6,7 @@
 |------|--------|-------|
 | Ali Halmamat | [@mr-uyghur](https://github.com/mr-uyghur) | ali.halmamat@sjsu.edu |
 | Jeffrey Castro | [@JeffreyC-23](https://github.com/JeffreyC-23) | jeffrey.castro@sjsu.edu |
-| [Name 3] | [@username](https://github.com/username) | name@sjsu.edu |
+| [Quang Bao Ngan Tran] | https://github.com/quangbaongantran-sudo | quangbaongan.tran@sjsu.edu|
 | [Name 4] | [@username](https://github.com/username) | name@sjsu.edu |
 
 **Advisor:** Charan Bhaskar
