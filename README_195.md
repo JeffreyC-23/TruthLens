@@ -1,187 +1,111 @@
-# TruthLens — AI-Powered Fake News & Misinformation Detector
-
-> A web app that analyzes article text for credibility and misinformation risk, returning an explainable stress score with risky phrases, suspicious claims, and a plain-language explanation.
+# TruthLens
 
 ## Team
 
 | Name | GitHub | Email |
 |------|--------|-------|
-| Jeffrey Castro | [@username](https://github.com/JeffreyC-23) | jeffrey.castro@sjsu.edu |
-| Name 2 | [@username](https://github.com/username) | name@sjsu.edu |
-| Name 3 | [@username](https://github.com/username) | name@sjsu.edu |
-| Name 4 | [@username](https://github.com/username) | name@sjsu.edu |
+| Ali Halmamat | [@username](https://github.com/username) | name@sjsu.edu |
+| Jeffrey Castro | [@JeffreyC-23](https://github.com/JeffreyC-23) | jeffrey.castro@sjsu.edu |
+| [Name 3] | [@username](https://github.com/username) | name@sjsu.edu |
+| [Name 4] | [@username](https://github.com/username) | name@sjsu.edu |
 
-**Advisor:** [Charan Bhaskar]
+**Advisor:** Charan Bhaskar
 
----
+## Project Description
 
-## Problem Statement
+TruthLens is an AI-powered fake news and misinformation detector. Users submit article text or a screenshot through a React frontend; a Django REST API orchestrates parallel calls to multiple LLMs (OpenAI GPT, Google Gemini, Anthropic Claude) and returns a single explainable report with a stress score, risky phrases, and suspicious claims so readers can see *why* content looks problematic, not just a black-box label.
 
-Misinformation spreads quickly online, and many “fake news detectors” behave like black boxes that output a label without context. Readers need **clear, interpretable signals** about why a piece of content may be misleading and what to verify.
+## Proof of Concept Scope
 
-TruthLens helps users assess an article’s credibility by producing an explainable “stress score,” surfacing suspicious claims and risky phrases, and providing a plain-language explanation and recommendation.
+**What this PoC demonstrates**
 
-## Solution
+- End-to-end flow: upload or paste text (or an image) in the React app → `POST /api/analyze/` or `POST /api/analyze-image/` → backend parses input, fans out to the three providers in parallel (`ThreadPoolExecutor` in `backend/analysis/services/orchestrator.py`), aggregates outputs (including conflict handling via a custom severity index), and returns a stress score plus structured claims and phrases for the UI.
+- Core API/backend behavior: DRF views act as a thin controller layer; orchestration and per-provider logic live under `backend/analysis/services/` (one module per agent) for modularity and future model swaps.
+- Operational basics: API keys via `.env` (not hardcoded), DRF throttling for rate limiting, and multi-part image handling for screenshots of articles.
 
-TruthLens is a React + Django web application. Users paste article text into the frontend, which sends it to a Django REST API. The backend runs AI analysis (via one or more LLM providers) and returns a structured result that the UI renders as a “credibility analysis” report.
+**What is not included yet (intentionally)**
 
-### Key Features
+- Polished, production-grade UI/UX.
+- Full automated test coverage and production-hardening.
+- User authentication, accounts, and persistent history (database-backed features planned for CMPE 195B).
 
-- Stress score (0–100) and credibility label
-- Suspicious claims extracted from the article
-- Risky phrases highlighted to show what triggered concern
-- Plain-language explanation and reader recommendation
+## Prerequisites
 
----
+- **Node.js** 18+ and **npm**
+- **Python** 3.10+ (recommended)
+- API keys for the providers you enable: **OpenAI**, **Google Gemini**, and **Anthropic** (see `backend/.env.example`)
+
+## Installation
+
+1. **Clone the repository**
+
+   ```bash
+   git clone https://github.com/SJSU-CMPE-195/group-project-machine-ai.git
+   cd group-project-machine-ai
+   ```
+
+2. **Backend (Django)**
+
+   ```bash
+   cd backend
+   python3 -m venv venv
+   source venv/bin/activate    # Windows: venv\Scripts\activate
+   pip install -r requirements.txt
+   cp .env.example .env
+   # Edit .env: set OPENAI_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY (and any other vars listed in .env.example)
+   python manage.py migrate
+   ```
+
+3. **Frontend (React / Vite)**
+
+   ```bash
+   cd ../frontend
+   npm install
+   ```
+
+## Running the PoC
+
+1. **Start the API** (from `backend` with the virtualenv active):
+
+   ```bash
+   cd backend
+   source venv/bin/activate
+   python manage.py runserver 0.0.0.0:8000
+   ```
+
+2. **Start the frontend** (separate terminal):
+
+   ```bash
+   cd frontend
+   npm run dev
+   ```
+
+3. **Try it:** open the URL Vite prints (typically `http://localhost:5173`). Paste article text or use the image flow; confirm the UI shows the stress score, highlights, and claims after the backend responds.
+
+> Optional: the backend also exposes `POST /api/analyze-url/` for URL-based flows when that feature is enabled in the app.
 
 ## Demo
 
-- Demo video: [Add link]
+- Add **screenshots** or a **GIF** here (home/input screen and results view).
+- **Video:** [Add demo video link when available]
 
-**Live Demo:** [Add URL if deployed]
+## Technical Stack
 
----
+| Layer | Technologies |
+|--------|----------------|
+| Frontend | React 18, Vite, Axios, CSS (design tokens / variables) |
+| Backend | Django 5, Django REST Framework, django-cors-headers |
+| AI | OpenAI API, Google Gemini API, Anthropic API; parallel orchestration via `ThreadPoolExecutor` |
+| Data (PoC) | SQLite for local Django defaults (no auth/history persistence in this milestone) |
+| Tooling | Git feature branches, `.env` for secrets, DRF throttling |
 
-## Screenshots
+## What's Next (195B)
 
-| Feature | Screenshot |
-|---------|------------|
-| Home / Input | (add screenshot) |
-| Results | (add screenshot) |
-
----
-
-## Tech Stack
-
-| Category | Technology |
-|----------|------------|
-| Frontend | React (Vite), Axios |
-| Backend | Django, Django REST Framework, django-cors-headers |
-| AI Providers | OpenAI, Google Gemini, Anthropic Claude (configurable) |
-| Database | SQLite (dev) |
-| Deployment | TBD |
+- User authentication and accounts with database integration to save analysis history.
+- Browser extension for analyzing pages in context (extension scaffolding may live alongside the web app).
+- UI/UX polish and accessibility refinements.
+- Automated test suites and cloud deployment toward a production-ready release.
 
 ---
 
-## Getting Started
-
-### Prerequisites
-
-- Node.js 18+ and npm
-- Python 3.10+ (recommended)
-
-### Installation
-
-```bash
-# Clone the repository
-git clone https://github.com/SJSU-CMPE-195/group-project-machine-ai.git
-cd group-project-machine-ai
-
-# Backend (Django)
-cd backend
-python3 -m venv venv
-source venv/bin/activate
-python -m pip install -r requirements.txt
-
-# Set up environment variables
-cp .env.example .env
-# Edit backend/.env with your values (do not commit secrets)
-
-# Run database migrations (if applicable)
-python manage.py migrate
-
-# Frontend (React)
-cd ../frontend
-npm install
-```
-
-### Running Locally
-
-```bash
-# Terminal 1: backend API
-cd backend
-source venv/bin/activate
-python manage.py runserver 0.0.0.0:8000
-
-# Terminal 2: frontend
-cd frontend
-npm run dev
-
-# Frontend runs at http://localhost:5173 (or whatever Vite prints)
-# Backend runs at http://localhost:8000
-```
-
-### Running Tests
-
-```bash
-# (Add tests here)
-# Backend: python manage.py test
-# Frontend: npm test (if configured)
-```
-
----
-
-## API Reference
-
-<details>
-<summary>Click to expand API endpoints</summary>
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/analyze/` | Analyze pasted article text and return a structured credibility result |
-
-</details>
-
----
-
-## Project Structure
-
-```
-.
-├── backend/            # Django API + analysis services (OpenAI/Gemini/Claude)
-├── frontend/           # React app (Vite)
-├── docs/               # Project docs
-├── src/                # (Template / misc)
-├── tests/              # (Template / misc)
-└── README_195.md
-```
-
----
-
-## Contributing
-
-1. Create a feature branch (`git checkout -b feature/amazing-feature`)
-2. Commit your changes (`git commit -m 'Add amazing feature'`)
-3. Push to the branch (`git push origin feature/amazing-feature`)
-4. Open a Pull Request
-
-### Branch Naming
-
-- `feature/` - New features
-- `fix/` - Bug fixes
-- `docs/` - Documentation updates
-- `refactor/` - Code refactoring
-
-### Commit Messages
-
-Use clear, descriptive commit messages:
-- `Add user authentication endpoint`
-- `Fix database connection timeout issue`
-- `Update README with setup instructions`
-
----
-
-## Acknowledgments
-
-- [Resource/Library/Person]
-- [Resource/Library/Person]
-
----
-
-## License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
----
-
-*CMPE 195A/B - Senior Design Project | San Jose State University | Spring 2026*
+*CMPE 195A — Proof of Concept | San Jose State University | Spring 2026*
