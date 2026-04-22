@@ -3,6 +3,9 @@
 # before it reaches the view. If validation fails, DRF returns a 400 error
 # automatically with the error messages defined here.
 
+import re
+from urllib.parse import urlparse
+
 from rest_framework import serializers
 
 
@@ -23,3 +26,30 @@ class AnalyzeRequestSerializer(serializers.Serializer):
             'required': 'A "text" field is required.',
         }
     )
+
+
+class AnalyzeUrlRequestSerializer(serializers.Serializer):
+    """User-submitted page URL; normalized to include https:// when omitted."""
+
+    url = serializers.CharField(
+        max_length=2048,
+        trim_whitespace=True,
+        error_messages={
+            'required': 'A "url" field is required.',
+            'blank': 'URL cannot be blank.',
+            'max_length': 'URL is too long.',
+        },
+    )
+
+    def validate_url(self, value: str) -> str:
+        v = (value or '').strip()
+        if not v:
+            raise serializers.ValidationError('Enter a URL.')
+        if not re.match(r'^https?://', v, re.I):
+            v = 'https://' + v.lstrip('/')
+        parsed = urlparse(v)
+        if parsed.scheme not in ('http', 'https') or not parsed.netloc:
+            raise serializers.ValidationError(
+                'Enter a valid URL (e.g. https://example.com/news/article).'
+            )
+        return v

@@ -20,6 +20,12 @@ export async function analyzeArticle(text) {
   return data
 }
 
+// analyzeUrl — POST /api/analyze-url/; server fetches the page and runs the same analysis.
+export async function analyzeUrl(pageUrl) {
+  const { data } = await api.post('/analyze-url/', { url: pageUrl })
+  return data
+}
+
 // analyzeImage — sends image file to POST /api/analyze-image/ (multipart). Same response shape as analyzeArticle.
 export async function analyzeImage(file) {
   const formData = new FormData()

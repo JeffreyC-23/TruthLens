@@ -1,5 +1,4 @@
-# analysis/views.py — API view that handles the /api/analyze/ and /api/analyze-image/ endpoints.
-# AnalyzeView: article text (JSON). AnalyzeImageView: image file (multipart).
+# analysis/views.py — API views: text analyze, URL fetch + analyze, image analyze.
 
 import base64
 import logging
@@ -11,8 +10,11 @@ from rest_framework.parsers import MultiPartParser, FormParser
 
 from .throttles import AnalysisAnonRateThrottle
 
-from .serializers import AnalyzeRequestSerializer
+from .serializers import AnalyzeRequestSerializer, AnalyzeUrlRequestSerializer
 from .services.orchestrator import run_analysis, run_analysis_image
+from .services.url_fetch import fetch_page_text
+
+MIN_EXTRACTED_TEXT_LEN = 50
 
 ALLOWED_IMAGE_TYPES = {'image/png', 'image/jpeg', 'image/jpg', 'image/webp'}
 MAX_IMAGE_SIZE = 10 * 1024 * 1024  # 10 MB
@@ -49,6 +51,42 @@ class AnalyzeView(APIView):
             # Log the full error server-side so developers can debug it,
             # but never send internal details (stack traces, API keys) to the browser.
             logger.exception('Analysis failed: %s', e)
+            return Response(
+                {'error': 'Analysis failed. Please try again later.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class AnalyzeUrlView(APIView):
+    """POST JSON { url }: fetch page server-side, extract text, run same analysis as article."""
+
+    throttle_classes = [AnalysisAnonRateThrottle]
+
+    def post(self, request):
+        serializer = AnalyzeUrlRequestSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        url = serializer.validated_data['url']
+        text, fetch_err = fetch_page_text(url)
+        if fetch_err:
+            return Response({'error': fetch_err}, status=status.HTTP_400_BAD_REQUEST)
+        if not text or len(text.strip()) < MIN_EXTRACTED_TEXT_LEN:
+            return Response(
+                {
+                    'error': (
+                        'Not enough readable text was found on this page. '
+                        'Try the Article tab and paste the text instead.'
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if len(text) > 50000:
+            text = text[:50000]
+        try:
+            result = run_analysis(text)
+            return Response(result, status=status.HTTP_200_OK)
+        except Exception as e:
+            logger.exception('URL analysis failed: %s', e)
             return Response(
                 {'error': 'Analysis failed. Please try again later.'},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,

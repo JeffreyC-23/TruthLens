@@ -250,6 +250,8 @@ body.dark .hero::before {
 /* ── Mode selector (pills) ───────────────────────────────── */
 .hero-pills {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: 0.4rem;
   background: var(--border-subtle);
@@ -257,6 +259,7 @@ body.dark .hero::before {
   border-radius: var(--r-lg);
   padding: 0.25rem;
   width: fit-content;
+  max-width: 100%;
   align-self: center;
 }
 
@@ -343,6 +346,36 @@ body.dark .pill-active {
 }
 
 .article-textarea::placeholder {
+  color: var(--text-muted);
+}
+
+.url-input-field {
+  width: 100%;
+  padding: 0.95rem 1.125rem;
+  border: 1.5px solid var(--border);
+  border-radius: var(--r-lg);
+  font-family: var(--font);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  background: var(--surface);
+  color: var(--text-primary);
+  outline: none;
+  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+  box-shadow: var(--shadow-xs);
+}
+
+.url-input-field:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(37,99,235,0.12);
+}
+
+.url-input-field:disabled {
+  background: var(--border-subtle);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.url-input-field::placeholder {
   color: var(--text-muted);
 }
 
