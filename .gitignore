@@ -163,3 +163,6 @@ docker-data/
 # ===========================
 # Add project-specific ignores below
 GEMINI.md
+
+# Git worktrees
+.worktrees/
