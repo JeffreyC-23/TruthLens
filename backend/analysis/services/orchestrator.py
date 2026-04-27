@@ -4,7 +4,10 @@
 # It runs GPT and Gemini in parallel, then merges their results into one verdict.
 # The view doesn't know or care which agents ran — it just gets a dict back.
 
+import hashlib
+
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from django.core.cache import cache
 
 from .gpt_agent import analyze as gpt_analyze, analyze_image as gpt_analyze_image
 from .gemini_agent import analyze as gemini_analyze, analyze_image as gemini_analyze_image
@@ -19,13 +22,27 @@ IMAGE_AGENTS = [gpt_analyze_image, gemini_analyze_image, claude_analyze_image]
 LABEL_SEVERITY = ['Reliable', 'Potentially Misleading', 'Likely False']
 
 
+_CACHE_TTL = 86400  # 24 hours
+
+
+def _cache_key(prefix: str, *parts: str) -> str:
+    digest = hashlib.sha256(''.join(parts).encode()).hexdigest()
+    return f'{prefix}{digest}'
+
+
 def run_analysis(text: str) -> dict:
     """
     Main entry point for credibility analysis (text).
     Runs all agents in parallel and returns an aggregated verdict.
     """
+    key = _cache_key('analysis:text:', text.strip())
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
     results = _run_parallel(text)
-    return _aggregate(results)
+    verdict = _aggregate(results)
+    cache.set(key, verdict, timeout=_CACHE_TTL)
+    return verdict
 
 
 def run_analysis_image(image_b64: str, mime_type: str) -> dict:
@@ -33,8 +50,14 @@ def run_analysis_image(image_b64: str, mime_type: str) -> dict:
     Entry point for image credibility analysis.
     Runs all vision-capable agents in parallel and returns an aggregated verdict.
     """
+    key = _cache_key('analysis:image:', mime_type, image_b64)
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
     results = _run_parallel_image(image_b64, mime_type)
-    return _aggregate(results)
+    verdict = _aggregate(results)
+    cache.set(key, verdict, timeout=_CACHE_TTL)
+    return verdict
 
 
 def _run_parallel_image(image_b64: str, mime_type: str) -> list:
