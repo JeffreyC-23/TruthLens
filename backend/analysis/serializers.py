@@ -45,6 +45,11 @@ class AnalyzeUrlRequestSerializer(serializers.Serializer):
         v = (value or '').strip()
         if not v:
             raise serializers.ValidationError('Enter a URL.')
+        # Reject explicit non-http/https schemes (ftp://, file://, etc.) before normalizing.
+        if re.match(r'^[a-zA-Z][a-zA-Z0-9+\-.]*://', v) and not re.match(r'^https?://', v, re.I):
+            raise serializers.ValidationError(
+                'Enter a valid URL (e.g. https://example.com/news/article).'
+            )
         if not re.match(r'^https?://', v, re.I):
             v = 'https://' + v.lstrip('/')
         parsed = urlparse(v)
