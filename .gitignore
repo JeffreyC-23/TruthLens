@@ -163,6 +163,12 @@ docker-data/
 # ===========================
 # Add project-specific ignores below
 GEMINI.md
+redesign_preview.html
+redesign_preview_antigravity.html
+redesign_preview_codex.html
+
+# Accidental pip output redirects (e.g. `pip install foo > 2.31.0`)
+backend/[0-9]*.*
 
 # Git worktrees
 .worktrees/

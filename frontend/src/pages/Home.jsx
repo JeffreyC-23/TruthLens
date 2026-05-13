@@ -1,5 +1,3 @@
-// pages/Home.jsx — Main page: hero, mode selector, input, results.
-
 import { useState, useEffect } from 'react'
 import ArticleInput from '../components/ArticleInput'
 import PhotoUpload from '../components/PhotoUpload'
@@ -7,6 +5,7 @@ import UrlInput from '../components/UrlInput'
 import ResultCard from '../components/ResultCard'
 import SkeletonResults from '../components/SkeletonResults'
 import { analyzeArticle, analyzeImage, analyzeUrl } from '../services/api'
+import { useAnalyze } from '../hooks/useAnalyze'
 
 function IconArticle() {
   return (
@@ -79,64 +78,35 @@ function IconZap() {
 }
 
 export default function Home() {
-  const [result, setResult]             = useState(null)
-  const [loading, setLoading]           = useState(false)
-  const [error, setError]               = useState(null)
-  const [mode, setMode]                 = useState('article')
+  const { loading, error, result, analyze } = useAnalyze()
+  const [mode, setMode] = useState('article')
   const [analyzedImageUrl, setAnalyzedImageUrl] = useState(null)
 
   useEffect(() => {
     return () => { if (analyzedImageUrl) URL.revokeObjectURL(analyzedImageUrl) }
   }, [analyzedImageUrl])
 
-  async function handleSubmit(text) {
-    setError(null); setResult(null); setLoading(true)
-    try {
-      const data = await analyzeArticle(text)
-      setResult(data)
-    } catch (err) {
-      setError(
-        err.response?.data?.text?.[0]
-        || err.response?.data?.error
-        || err.message
-        || 'Something went wrong. Is the backend running?'
-      )
-    } finally { setLoading(false) }
+  function handleModeChange(newMode) {
+    setMode(newMode)
+    if (newMode !== 'photo' && analyzedImageUrl) {
+      URL.revokeObjectURL(analyzedImageUrl)
+      setAnalyzedImageUrl(null)
+    }
   }
 
-  async function handleSubmitImage(file) {
-    setError(null); setResult(null)
+  function handleSubmit(text) {
+    analyze(analyzeArticle, text)
+  }
+
+  function handleSubmitUrl(pageUrl) {
+    if (analyzedImageUrl) { URL.revokeObjectURL(analyzedImageUrl); setAnalyzedImageUrl(null) }
+    analyze(analyzeUrl, pageUrl)
+  }
+
+  function handleSubmitImage(file) {
     if (analyzedImageUrl) { URL.revokeObjectURL(analyzedImageUrl); setAnalyzedImageUrl(null) }
     setAnalyzedImageUrl(URL.createObjectURL(file))
-    setLoading(true)
-    try {
-      const data = await analyzeImage(file)
-      setResult(data)
-    } catch (err) {
-      setError(
-        err.response?.data?.error
-        || err.response?.data?.image?.[0]
-        || err.message
-        || 'Something went wrong. Is the backend running?'
-      )
-    } finally { setLoading(false) }
-  }
-
-  async function handleSubmitUrl(pageUrl) {
-    setError(null); setResult(null)
-    if (analyzedImageUrl) { URL.revokeObjectURL(analyzedImageUrl); setAnalyzedImageUrl(null) }
-    setLoading(true)
-    try {
-      const data = await analyzeUrl(pageUrl)
-      setResult(data)
-    } catch (err) {
-      setError(
-        err.response?.data?.error
-        || err.response?.data?.url?.[0]
-        || err.message
-        || 'Something went wrong. Is the backend running?'
-      )
-    } finally { setLoading(false) }
+    analyze(analyzeImage, file)
   }
 
   return (
@@ -173,15 +143,11 @@ export default function Home() {
       </section>
 
       <div className="content-area">
-        {/* Mode selector */}
         <div className="hero-pills" role="group" aria-label="Analysis mode">
           <button
             type="button"
             className={`pill${mode === 'article' ? ' pill-active' : ''}`}
-            onClick={() => {
-              setMode('article')
-              if (analyzedImageUrl) { URL.revokeObjectURL(analyzedImageUrl); setAnalyzedImageUrl(null) }
-            }}
+            onClick={() => handleModeChange('article')}
             aria-pressed={mode === 'article'}
           >
             <IconArticle />
@@ -190,10 +156,7 @@ export default function Home() {
           <button
             type="button"
             className={`pill${mode === 'url' ? ' pill-active' : ''}`}
-            onClick={() => {
-              setMode('url')
-              if (analyzedImageUrl) { URL.revokeObjectURL(analyzedImageUrl); setAnalyzedImageUrl(null) }
-            }}
+            onClick={() => handleModeChange('url')}
             aria-pressed={mode === 'url'}
           >
             <IconLink />
@@ -202,7 +165,7 @@ export default function Home() {
           <button
             type="button"
             className={`pill${mode === 'photo' ? ' pill-active' : ''}`}
-            onClick={() => setMode('photo')}
+            onClick={() => handleModeChange('photo')}
             aria-pressed={mode === 'photo'}
           >
             <IconPhoto />
@@ -212,9 +175,8 @@ export default function Home() {
 
         {mode === 'article' && <ArticleInput onSubmit={handleSubmit} loading={loading} />}
         {mode === 'url' && <UrlInput onSubmit={handleSubmitUrl} loading={loading} />}
-        {mode === 'photo'   && <PhotoUpload onSubmit={handleSubmitImage} loading={loading} />}
+        {mode === 'photo' && <PhotoUpload onSubmit={handleSubmitImage} loading={loading} />}
 
-        {/* Skeleton loader while waiting */}
         {loading && !result && !error && (
           <div
             role="status"

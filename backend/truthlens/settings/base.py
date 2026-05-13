@@ -31,7 +31,9 @@ DEBUG = False
 # Which hostnames Django is allowed to serve. Overridden per environment.
 ALLOWED_HOSTS = []
 
-# Installed apps — only what TruthLens actually needs (no auth/admin bloat).
+# Intentionally minimal INSTALLED_APPS — TruthLens is a stateless public API with no login
+# system. django.contrib.auth, admin, and sessions are deliberately absent.
+# Do NOT add them back without also enabling authentication on the DRF endpoints.
 INSTALLED_APPS = [
     'django.contrib.contenttypes',  # Required by DRF internally
     'django.contrib.staticfiles',   # Serves static files
@@ -68,6 +70,44 @@ CACHES = {
         'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
         'LOCATION': 'truthlens-analysis',
     }
+}
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '{asctime} {levelname} {name} {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'verbose',
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': 'WARNING',
+    },
+    'loggers': {
+        'analysis': {
+            'handlers': ['console'],
+            'level': 'DEBUG',
+            'propagate': False,
+        },
+        'truthlens': {
+            'handlers': ['console'],
+            'level': 'DEBUG',
+            'propagate': False,
+        },
+        'django.request': {
+            'handlers': ['console'],
+            'level': 'ERROR',
+            'propagate': False,
+        },
+    },
 }
 
 LANGUAGE_CODE = 'en-us'

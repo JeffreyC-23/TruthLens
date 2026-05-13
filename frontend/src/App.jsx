@@ -1,10 +1,8 @@
-// App.jsx — Root component: persistent navbar + page routing
-
 import { useState, useEffect } from 'react'
 import Home from './pages/Home'
+import { ThemeContext } from './context/ThemeContext'
 import './App.css'
 
-// SVG icons — no emojis per UI/UX spec
 function IconSun() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -22,7 +20,6 @@ function IconMoon() {
   )
 }
 
-// Lens icon for the logo — a circle with an inner pupil + lens lines
 function IconLens() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -34,41 +31,40 @@ function IconLens() {
 }
 
 export default function App() {
-  const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
+  const [isDark, setIsDark] = useState(() => localStorage.getItem('theme') === 'dark')
 
   useEffect(() => {
-    document.body.classList.toggle('dark', dark)
-    localStorage.setItem('theme', dark ? 'dark' : 'light')
-  }, [dark])
+    document.body.classList.toggle('dark', isDark)
+    localStorage.setItem('theme', isDark ? 'dark' : 'light')
+  }, [isDark])
 
   return (
-    <div className="screen">
-      <nav className="navbar" role="navigation" aria-label="Main navigation">
-        <div className="navbar-inner">
-          <span className="navbar-logo" aria-label="TruthLens home">
-            <span className="logo-icon">
-              <IconLens />
+    <ThemeContext.Provider value={{ isDark }}>
+      <div className="screen">
+        <nav className="navbar" role="navigation" aria-label="Main navigation">
+          <div className="navbar-inner">
+            <span className="navbar-logo" aria-label="TruthLens home">
+              <span className="logo-icon">
+                <IconLens />
+              </span>
+              TruthLens
             </span>
-            TruthLens
-          </span>
 
-          <div className="navbar-links">
-            <a href="#" className="nav-link">About</a>
-            <a href="#" className="nav-link">Docs</a>
-
-            <button
-              className="theme-toggle"
-              onClick={() => setDark(prev => !prev)}
-              aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-              title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-            >
-              {dark ? <IconSun /> : <IconMoon />}
-            </button>
+            <div className="navbar-links">
+              <button
+                className="theme-toggle"
+                onClick={() => setIsDark(prev => !prev)}
+                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              >
+                {isDark ? <IconSun /> : <IconMoon />}
+              </button>
+            </div>
           </div>
-        </div>
-      </nav>
+        </nav>
 
-      <Home />
-    </div>
+        <Home />
+      </div>
+    </ThemeContext.Provider>
   )
 }

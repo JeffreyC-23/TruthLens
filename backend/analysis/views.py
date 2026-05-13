@@ -3,6 +3,7 @@
 import base64
 import logging
 
+from django.db import connection
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -13,6 +14,20 @@ from .throttles import AnalysisAnonRateThrottle
 from .serializers import AnalyzeRequestSerializer, AnalyzeUrlRequestSerializer
 from .services.orchestrator import run_analysis, run_analysis_image
 from .services.url_fetch import fetch_page_text
+
+class HealthView(APIView):
+    """GET /api/healthz/ — liveness check for load balancers and monitoring."""
+
+    def get(self, request):
+        try:
+            connection.ensure_connection()
+            db_ok = True
+        except Exception:
+            db_ok = False
+        payload = {'status': 'ok' if db_ok else 'degraded', 'db': db_ok}
+        http_status = status.HTTP_200_OK if db_ok else status.HTTP_503_SERVICE_UNAVAILABLE
+        return Response(payload, status=http_status)
+
 
 MIN_EXTRACTED_TEXT_LEN = 50
 

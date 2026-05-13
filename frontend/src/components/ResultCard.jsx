@@ -2,7 +2,7 @@
 // Shows each agent's independent result in its own card, then a merged consensus below.
 // Receives one prop: result — the full API response with { individual, consensus }.
 
-import { useEffect, useState } from 'react'
+import { useTheme } from '../context/ThemeContext'
 import StressScore from './StressScore'
 
 const LABEL_STYLES = {
@@ -68,18 +68,8 @@ const LABEL_ICONS = {
   'Likely False':           <IconX />,
 }
 
-function useDark() {
-  const [isDark, setIsDark] = useState(() => document.body.classList.contains('dark'))
-  useEffect(() => {
-    const observer = new MutationObserver(() => setIsDark(document.body.classList.contains('dark')))
-    observer.observe(document.body, { attributes: true, attributeFilter: ['class'] })
-    return () => observer.disconnect()
-  }, [])
-  return isDark
-}
-
 function LabelBadge({ label }) {
-  const isDark = useDark()
+  const { isDark } = useTheme()
   const styles = (isDark ? LABEL_DARK_STYLES : LABEL_STYLES)[label]
              || (isDark ? LABEL_DARK_STYLES : LABEL_STYLES)['Potentially Misleading']
   return (
