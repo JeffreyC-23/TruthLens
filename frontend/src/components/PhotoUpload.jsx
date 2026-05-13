@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useMemo } from 'react'
 
 const ACCEPT = 'image/png,image/jpeg,image/jpg,image/webp'
 const ALLOWED_TYPES = new Set(ACCEPT.split(','))
@@ -13,17 +13,17 @@ function formatSize(bytes) {
 
 export default function PhotoUpload({ onSubmit, loading }) {
   const [files, setFiles] = useState([])
-  const [fileUrls, setFileUrls] = useState({})
   const [dragging, setDragging] = useState(false)
   const inputRef = useRef(null)
 
-  // Create object URLs once when files change; revoke them on cleanup to prevent memory leaks.
+  const fileUrls = useMemo(
+    () => Object.fromEntries(files.map((f) => [f.name, URL.createObjectURL(f)])),
+    [files]
+  )
+
   useEffect(() => {
-    const urls = {}
-    files.forEach((f) => { urls[f.name] = URL.createObjectURL(f) })
-    setFileUrls(urls)
-    return () => { Object.values(urls).forEach(URL.revokeObjectURL) }
-  }, [files])
+    return () => { Object.values(fileUrls).forEach(URL.revokeObjectURL) }
+  }, [fileUrls])
 
   function addFiles(fileList) {
     const newFiles = Array.from(fileList).filter(
