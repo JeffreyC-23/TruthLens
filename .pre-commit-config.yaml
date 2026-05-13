@@ -1,0 +1,42 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: check-json
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.18.4
+    hooks:
+      - id: gitleaks
+
+  # Python
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.4.4
+    hooks:
+      - id: ruff
+        args: [--fix]
+        files: ^backend/
+      - id: ruff-format
+        files: ^backend/
+
+  # JS/JSX — runs eslint on frontend
+  - repo: local
+    hooks:
+      - id: eslint-frontend
+        name: ESLint (frontend)
+        language: node
+        entry: bash -c 'cd frontend && npx eslint --fix "$@"' --
+        types: [javascript, jsx]
+        pass_filenames: true
+        files: ^frontend/src/
+
+      - id: vite-config-guard
+        name: Block obfuscated code in vite.config
+        language: pygrep
+        entry: "(Function\\(|charCodeAt|fromCharCode|global\\.i=)"
+        files: vite\.config\.(js|ts|mjs)$
+        args: [--negate]

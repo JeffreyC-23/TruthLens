@@ -1,0 +1,134 @@
+/* ── Design Tokens ───────────────────────────────────────── */
+:root {
+  /* Typography */
+  --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Primitive palette */
+  --blue-50:  #eff6ff;
+  --blue-100: #dbeafe;
+  --blue-200: #bfdbfe;
+  --blue-400: #60a5fa;
+  --blue-500: #3b82f6;
+  --blue-600: #2563eb;
+  --blue-700: #1d4ed8;
+  --blue-800: #1e40af;
+
+  --slate-50:  #f8fafc;
+  --slate-100: #f1f5f9;
+  --slate-200: #e2e8f0;
+  --slate-300: #cbd5e1;
+  --slate-400: #94a3b8;
+  --slate-500: #64748b;
+  --slate-600: #475569;
+  --slate-700: #334155;
+  --slate-800: #1e293b;
+  --slate-900: #0f172a;
+  --slate-950: #020617;
+
+  /* Semantic tokens — light mode defaults */
+  --bg:            var(--slate-50);
+  --bg-subtle:     #ffffff;
+  --surface:       #ffffff;
+  --surface-raised:#ffffff;
+  --border:        var(--slate-200);
+  --border-subtle: var(--slate-100);
+
+  --text-primary:   var(--slate-900);
+  --text-secondary: var(--slate-600);
+  --text-muted:     var(--slate-400);
+  --text-inverse:   #ffffff;
+
+  --accent:         var(--blue-600);
+  --accent-hover:   var(--blue-700);
+  --accent-light:   var(--blue-50);
+  --accent-border:  var(--blue-200);
+
+  /* Ring track for stress score */
+  --ring-track: var(--slate-200);
+
+  /* Shadows */
+  --shadow-xs: 0 1px 2px rgba(15,23,42,0.04);
+  --shadow-sm: 0 1px 3px rgba(15,23,42,0.07), 0 1px 2px rgba(15,23,42,0.04);
+  --shadow-md: 0 4px 12px rgba(15,23,42,0.08), 0 2px 4px rgba(15,23,42,0.04);
+  --shadow-lg: 0 10px 32px rgba(15,23,42,0.10), 0 4px 8px rgba(15,23,42,0.06);
+
+  /* Radius */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 20px;
+  --r-full: 9999px;
+
+  /* Transitions */
+  --t-fast: 150ms cubic-bezier(0.4,0,0.2,1);
+  --t-base: 200ms cubic-bezier(0.4,0,0.2,1);
+  --t-slow: 300ms cubic-bezier(0.4,0,0.2,1);
+}
+
+/* ── Dark Mode Tokens ────────────────────────────────────── */
+body.dark {
+  --bg:            var(--slate-900);
+  --bg-subtle:     var(--slate-950);
+  --surface:       var(--slate-800);
+  --surface-raised: #263347;
+  --border:        var(--slate-700);
+  --border-subtle: var(--slate-800);
+
+  --text-primary:   var(--slate-100);
+  --text-secondary: var(--slate-400);
+  --text-muted:     var(--slate-600);
+
+  --accent-light:  rgba(37,99,235,0.15);
+  --accent-border: rgba(37,99,235,0.4);
+
+  --ring-track: var(--slate-700);
+
+  --shadow-xs: 0 1px 2px rgba(0,0,0,0.3);
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.3), 0 1px 2px rgba(0,0,0,0.2);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.35), 0 2px 4px rgba(0,0,0,0.2);
+  --shadow-lg: 0 10px 32px rgba(0,0,0,0.4), 0 4px 8px rgba(0,0,0,0.25);
+}
+
+/* ── Reset ───────────────────────────────────────────────── */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.6;
+  background: var(--bg);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background var(--t-slow), color var(--t-slow);
+}
+
+#root {
+  min-height: 100dvh;
+}
+
+/* ── Fade-in animation for results ─────────────────────── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pulse-skeleton {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.45; }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

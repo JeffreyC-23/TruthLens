@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TruthLens — AI-Powered Fake News & Misinformation Detector</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #fff;
+    }
+    .screen {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 2rem 1rem 8rem;
+    }
+    .value-prop {
+      text-align: center;
+      max-width: 32rem;
+      margin-bottom: 2.5rem;
+    }
+    .value-prop h1 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      color: #1a1a1a;
+      margin: 0 0 0.5rem;
+      letter-spacing: -0.02em;
+    }
+    .value-prop .tagline {
+      font-size: 0.95rem;
+      color: #666;
+      margin: 0 0 1.25rem;
+    }
+    .value-prop .unique {
+      font-size: 0.85rem;
+      color: #444;
+      margin: 0 0 0.5rem;
+    }
+    .value-prop ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      text-align: left;
+      display: inline-block;
+    }
+    .value-prop li {
+      padding: 0.25rem 0;
+      font-size: 0.9rem;
+      color: #333;
+    }
+    .value-prop li::before {
+      content: "✔ ";
+      color: #0a0;
+      font-weight: bold;
+    }
+    .upload-zone {
+      width: 100%;
+      max-width: 28rem;
+      border: 2px dashed #d0d0d0;
+      border-radius: 0.75rem;
+      padding: 3rem 2rem;
+      text-align: center;
+      background: #fff;
+    }
+    .upload-zone.dragover {
+      border-color: #999;
+      background: #fafafa;
+    }
+    .upload-zone p {
+      margin: 0;
+      color: #555;
+      font-size: 1rem;
+    }
+    .upload-zone .or {
+      margin: 0.75rem 0;
+      color: #999;
+      font-size: 0.9rem;
+    }
+    .select-files-btn {
+      display: inline-block;
+      padding: 0.5rem 1.25rem;
+      background: #f0f0f0;
+      color: #444;
+      border: 1px solid #d0d0d0;
+      border-radius: 0.5rem;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .select-files-btn:hover {
+      background: #e8e8e8;
+      border-color: #bbb;
+    }
+    .chat-area {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 1rem 1.5rem 1.5rem;
+      background: #fff;
+    }
+    .chat-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      max-width: 48rem;
+      margin: 0 auto;
+      padding: 0.6rem 1rem 0.6rem 1.25rem;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 2rem;
+    }
+    .chat-row:focus-within {
+      border-color: #bbb;
+    }
+    .attach-btn {
+      flex-shrink: 0;
+      width: 1.75rem;
+      height: 1.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #333;
+      font-size: 1.35rem;
+      font-weight: 300;
+      line-height: 1;
+      padding: 0;
+    }
+    .attach-btn:hover {
+      color: #000;
+    }
+    .chat-input {
+      flex: 1;
+      border: none;
+      outline: none;
+      font-size: 1rem;
+      padding: 0.2rem 0;
+    }
+    .chat-input::placeholder {
+      color: #aaa;
+    }
+    .chat-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .mic-btn {
+      flex-shrink: 0;
+      width: 1.75rem;
+      height: 1.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #999;
+      padding: 0;
+    }
+    .mic-btn svg {
+      width: 1.25rem;
+      height: 1.25rem;
+    }
+    .mic-btn:hover {
+      color: #666;
+    }
+    .mic-btn.primary {
+      width: 2rem;
+      height: 2rem;
+      background: #000;
+      color: #fff;
+      border-radius: 50%;
+      padding: 0.35rem;
+    }
+    .mic-btn.primary svg {
+      width: 1rem;
+      height: 1rem;
+    }
+    .mic-btn.primary .waves {
+      animation: wave 0.8s ease-in-out infinite;
+    }
+    @keyframes wave {
+      50% { opacity: 0.5; }
+    }
+    .hidden-input {
+      display: none;
+    }
+    .results-panel {
+      width: 100%;
+      max-width: 32rem;
+      margin-top: 1.5rem;
+      padding: 1.25rem;
+      background: #f9f9f9;
+      border: 1px solid #e8e8e8;
+      border-radius: 0.75rem;
+      font-size: 0.9rem;
+    }
+    .results-panel h3 {
+      margin: 0 0 0.75rem;
+      font-size: 1rem;
+      color: #333;
+    }
+    .results-panel .score {
+      font-weight: 600;
+      color: #1a1a1a;
+    }
+    .results-panel .phrase {
+      display: inline-block;
+      margin: 0.2rem 0.25rem 0.2rem 0;
+      padding: 0.15rem 0.4rem;
+      background: #fff3cd;
+      border-radius: 0.25rem;
+    }
+    .results-panel ul {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+    .results-panel li {
+      margin: 0.25rem 0;
+    }
+    .results-panel .loading {
+      color: #666;
+    }
+    .results-panel .error {
+      color: #c00;
+    }
+  </style>
+</head>
+<body>
+  <div class="screen">
+    <main class="main">
+      <section class="value-prop">
+        <h1>AI-Powered Fake News & Misinformation Detector</h1>
+        <p class="tagline">TruthLens gives you clarity, not a black box.</p>
+      </section>
+      <div class="upload-zone" id="uploadZone">
+        <p>Drop files here to upload</p>
+        <p class="or">or</p>
+        <button type="button" class="select-files-btn" id="selectFilesBtn">Select Files</button>
+      </div>
+      <input type="file" class="hidden-input" id="fileInput" accept="image/*" multiple />
+      <div class="results-panel" id="resultsPanel" style="display: none;"></div>
+    </main>
+    <div class="chat-area">
+      <div class="chat-row">
+        <button type="button" class="attach-btn" title="Add">+</button>
+        <input type="text" class="chat-input" placeholder="Ask anything" id="chatInput" />
+        <div class="chat-actions">
+          <button type="button" class="mic-btn" title="Voice">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 1 3 3v8a3 3 0 0 1-6 0V4a3 3 0 0 1 3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+          </button>
+          <button type="button" class="mic-btn primary" title="Voice message">
+            <svg class="waves" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="10" width="2" height="6" rx="1"/><rect x="11" y="8" width="2" height="10" rx="1"/><rect x="16" y="6" width="2" height="14" rx="1"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var API_BASE = 'http://localhost:8000';
+      var uploadZone = document.getElementById('uploadZone');
+      var selectFilesBtn = document.getElementById('selectFilesBtn');
+      var fileInput = document.getElementById('fileInput');
+      var chatInput = document.getElementById('chatInput');
+      var resultsPanel = document.getElementById('resultsPanel');
+
+      selectFilesBtn.addEventListener('click', function () {
+        fileInput.click();
+      });
+
+      fileInput.addEventListener('change', function () {
+        var files = this.files;
+        if (files.length) handleFiles(files);
+        this.value = '';
+      });
+
+      uploadZone.addEventListener('dragover', function (e) {
+        e.preventDefault();
+        uploadZone.classList.add('dragover');
+      });
+      uploadZone.addEventListener('dragleave', function () {
+        uploadZone.classList.remove('dragover');
+      });
+      uploadZone.addEventListener('drop', function (e) {
+        e.preventDefault();
+        uploadZone.classList.remove('dragover');
+        var files = e.dataTransfer.files;
+        if (files.length) handleFiles(files);
+      });
+
+      chatInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submitInput();
+        }
+      });
+
+      function isUrl(s) {
+        return /^https?:\/\//i.test((s || '').trim());
+      }
+
+      function submitInput() {
+        var raw = (chatInput.value || '').trim();
+        if (!raw) return;
+        var body = isUrl(raw) ? { url: raw } : { text: raw };
+        resultsPanel.style.display = 'block';
+        resultsPanel.innerHTML = '<p class="loading">Analyzing…</p>';
+        fetch(API_BASE + '/api/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        })
+          .then(function (r) {
+            if (!r.ok) throw new Error(r.statusText || 'Request failed');
+            return r.json();
+          })
+          .then(function (data) {
+            renderResults(data);
+          })
+          .catch(function (err) {
+            resultsPanel.innerHTML = '<p class="error">Error: ' + (err.message || 'Could not reach API. Is the backend running on ' + API_BASE + '?') + '</p>';
+          });
+      }
+
+      function renderResults(data) {
+        var html = '';
+        if (data.error) {
+          html = '<p class="error">' + data.error + '</p>';
+        } else {
+          html += '<p><span class="score">Confidence:</span> ' + (data.confidence_score != null ? (Math.round(data.confidence_score * 100) + '%') : '—') + '</p>';
+          html += '<p><span class="score">Source credibility:</span> ' + (data.source_credibility != null ? (Math.round(data.source_credibility * 100) + '%') : '—') + '</p>';
+          if (data.risky_phrases && data.risky_phrases.length) {
+            html += '<h3>Risky phrases</h3><p>';
+            data.risky_phrases.forEach(function (p) {
+              html += '<span class="phrase">' + escapeHtml(p.text) + '</span>';
+            });
+            html += '</p>';
+          }
+          if (data.claims && data.claims.length) {
+            html += '<h3>Claims</h3><ul>';
+            data.claims.forEach(function (c) {
+              html += '<li>' + escapeHtml(c.text) + '</li>';
+            });
+            html += '</ul>';
+          }
+          if (data.fallacies && data.fallacies.length) {
+            html += '<h3>Fallacies</h3><ul>';
+            data.fallacies.forEach(function (f) {
+              html += '<li>' + escapeHtml(typeof f === 'string' ? f : (f.text || f.type || '')) + '</li>';
+            });
+            html += '</ul>';
+          }
+        }
+        resultsPanel.innerHTML = html;
+      }
+
+      function escapeHtml(s) {
+        var div = document.createElement('div');
+        div.textContent = s;
+        return div.innerHTML;
+      }
+
+      function handleFiles(files) {
+        for (var i = 0; i < files.length; i++) {
+          var f = files[i];
+          if (!f.type.startsWith('image/')) continue;
+          console.log('Photo selected:', f.name);
+        }
+      }
+    })();
+  </script>
+</body>
+</html>
