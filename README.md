@@ -93,23 +93,25 @@ Aggregated Analysis Result
 ---
 ## 📁 Project Structure
 
+```text
 ├── backend/
 │   ├── analysis/
-│   │   ├── services/         # AI Agents and Analysis Orchestrator
-│   │   ├── serializers.py    # Request Validation
-│   │   ├── views.py          # API Endpoints
-│   │   └── tests/            # Backend Tests
-│   └── truthlens/            # Project Settings and Configuration
+│   │   ├── services/
+│   │   ├── serializers.py
+│   │   ├── views.py
+│   │   └── tests/
+│   └── truthlens/
 ├── frontend/
 │   ├── src/
-│   │   ├── components/       # Reusable UI Components
-│   │   ├── services/         # Centralized API Service
-│   │   └── pages/            # View Components
-│   └── public/               # Static Assets
-├── browser-extension/        # Browser Extension Files
-├── docs/                     # Technical Documentation
-├── impl.yaml                 # Implementation Instructions
+│   │   ├── components/
+│   │   ├── services/
+│   │   └── pages/
+│   └── public/
+├── browser-extension/
+├── docs/
+├── impl.yaml
 └── README.md
+```
 
 ---
 ## Prerequisites
@@ -120,6 +122,7 @@ Aggregated Analysis Result
 - Google Gemini API key
 - Anthropic API key
 - Internet connection for live AI analysis
+---
 
 ## ⚙️ Installation
 
@@ -143,11 +146,13 @@ Aggregated Analysis Result
    - Add your `OPENAI_API_KEY`, `GEMINI_API_KEY`, and `ANTHROPIC_API_KEY`.
 
 5. Run migrations and start the server:
+   Add the required API keys to .env. Never commit .env to GitHub.
+
    ```bash
    python manage.py migrate
    python manage.py runserver
    ```
-
+---
 ### Frontend Setup
 1. Navigate to the frontend directory:
    ```bash
@@ -174,20 +179,20 @@ In the first Terminal:
  cd group-project-machine-ai/backend
  source venv/bin/activate
  python manage.py runserver 0.0.0.0:8000
-
+ ```
 2. Start the Frontend
-
 In the second Terminal:
 
  ```bash
  cd group-project-machine-ai/frontend
  npm run dev
-
+  ```
 3. Open the URL printed by Vite, usually:
 
    http://localhost:5173
 
 ---
+
 ##🧪 Testing
 Run the backend tests:
 cd group-project-machine-ai/backend
