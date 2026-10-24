@@ -22,7 +22,6 @@ TruthLens helps users evaluate potentially misleading news articles. Users can s
 The system sends the content to multiple AI providers and returns an explainable report containing a stress score, risky phrases, suspicious claims, and recommendations.
 
 ---
-
 ## 🚀 Prototype Scope
 
 ### Key Features
@@ -92,7 +91,6 @@ Aggregated Analysis Result
 - **AI Integration:** OpenAI API, Google Gemini API, Anthropic API
 
 ---
-
 ## 📁 Project Structure
 
 ├── backend/
@@ -114,7 +112,6 @@ Aggregated Analysis Result
 └── README.md
 
 ---
-
 ## Prerequisites
 - Python 3.10 or newer
 - Node.js 18 or newer
@@ -166,7 +163,6 @@ Aggregated Analysis Result
    ```
 
 ---
-
 ## ▶️ Running the Prototype
 Open two Terminal windows.
 
@@ -192,7 +188,6 @@ In the second Terminal:
    http://localhost:5173
 
 ---
-
 ##🧪 Testing
 Run the backend tests:
 cd group-project-machine-ai/backend
@@ -206,7 +201,6 @@ npm run build
 The frontend build verifies that the React/Vite application compiles successfully for production.
 
 ---
-
 ## 🎥 Demo
 Video: ADD_VIDEO_LINK_HERE
 
@@ -220,8 +214,8 @@ The demo will show a complete user journey:
 Screenshots will be added to the docs/ directory before final submission.
 
 ---
-
 ## 🔮 What's Next
+
 Before the Project Expo, the team plans to:
 - Add user authentication and user accounts.
 - Add persistent analysis history.
@@ -233,14 +227,12 @@ Before the Project Expo, the team plans to:
 - Deploy the frontend and backend to the cloud.
 
 ---
-
 ## ⚖️ License
----
 
+---
 Distributed under the MIT License. See LICENSE for more information.
 
 ---
-
 Part of the SJSU CMPE 195B Senior Project | Fall 2026
 
 
