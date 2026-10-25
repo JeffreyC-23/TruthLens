@@ -3,6 +3,7 @@
 # which import from here and then override what they need.
 
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 import os
 
 from dotenv import load_dotenv
@@ -31,9 +32,19 @@ DEBUG = False
 # Which hostnames Django is allowed to serve. Overridden per environment.
 ALLOWED_HOSTS = []
 
-# Intentionally minimal INSTALLED_APPS — TruthLens is a stateless public API with no login
-# system. django.contrib.auth, admin, and sessions are deliberately absent.
-# Do NOT add them back without also enabling authentication on the DRF endpoints.
+# Allow custom guest token header on cross-origin SPA requests.
+CORS_ALLOW_HEADERS = [
+    'accept',
+    'authorization',
+    'content-type',
+    'origin',
+    'user-agent',
+    'x-csrftoken',
+    'x-requested-with',
+    'x-guest-token',
+]
+
+# Installed apps — only what TruthLens actually needs (no auth/admin bloat).
 INSTALLED_APPS = [
     'django.contrib.contenttypes',  # Required by DRF internally
     'django.contrib.staticfiles',   # Serves static files
@@ -56,59 +67,40 @@ ROOT_URLCONF = 'truthlens.urls'
 # Points Django at the WSGI app for synchronous deployment (e.g., gunicorn).
 WSGI_APPLICATION = 'truthlens.wsgi.application'
 
-# Database — SQLite for now (zero setup, file-based).
-# For production, swap ENGINE to django.db.backends.postgresql and add credentials.
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',  # stored at backend/db.sqlite3
+def _database_config():
+    """Use Supabase Postgres when DATABASE_URL is set; otherwise local SQLite."""
+    url = (os.environ.get('DATABASE_URL') or '').strip()
+    if not url:
+        return {
+            'default': {
+                'ENGINE': 'django.db.backends.sqlite3',
+                'NAME': BASE_DIR / 'db.sqlite3',
+            }
+        }
+    parsed = urlparse(url)
+    hostname = parsed.hostname or ''
+    # Transaction pooler (port 6543) should not reuse connections inside Django.
+    is_transaction_pooler = parsed.port == 6543 or ':6543' in url
+    return {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': unquote(parsed.path.lstrip('/') or 'postgres'),
+            'USER': unquote(parsed.username or ''),
+            'PASSWORD': unquote(parsed.password or ''),
+            'HOST': hostname,
+            'PORT': parsed.port or 5432,
+            'CONN_MAX_AGE': 0 if is_transaction_pooler else 60,
+            'OPTIONS': {'sslmode': 'require'},
+        }
     }
-}
 
-CACHES = {
-    'default': {
-        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
-        'LOCATION': 'truthlens-analysis',
-    }
-}
 
-LOGGING = {
-    'version': 1,
-    'disable_existing_loggers': False,
-    'formatters': {
-        'verbose': {
-            'format': '{asctime} {levelname} {name} {message}',
-            'style': '{',
-        },
-    },
-    'handlers': {
-        'console': {
-            'class': 'logging.StreamHandler',
-            'formatter': 'verbose',
-        },
-    },
-    'root': {
-        'handlers': ['console'],
-        'level': 'WARNING',
-    },
-    'loggers': {
-        'analysis': {
-            'handlers': ['console'],
-            'level': 'DEBUG',
-            'propagate': False,
-        },
-        'truthlens': {
-            'handlers': ['console'],
-            'level': 'DEBUG',
-            'propagate': False,
-        },
-        'django.request': {
-            'handlers': ['console'],
-            'level': 'ERROR',
-            'propagate': False,
-        },
-    },
-}
+DATABASES = _database_config()
+
+# Supabase Auth — used to verify Bearer JWTs on history endpoints.
+# The frontend talks to Supabase only for login; Django is the app API.
+SUPABASE_URL = os.environ.get('SUPABASE_URL', '').rstrip('/')
+SUPABASE_JWT_SECRET = os.environ.get('SUPABASE_JWT_SECRET', '')
 
 LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'UTC'
@@ -136,36 +128,52 @@ GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-2.5-flash')
 ANTHROPIC_API_KEY = os.environ.get('ANTHROPIC_API_KEY', '')
 ANTHROPIC_MODEL = os.environ.get('ANTHROPIC_MODEL', 'claude-haiku-4-5-20251001')
 
+# --- Guest tokens + daily quotas ---
+GUEST_TOKEN_SECRET = os.environ.get('GUEST_TOKEN_SECRET', '') or SECRET_KEY
+GUEST_DAILY_ANALYZE_LIMIT = int(os.environ.get('GUEST_DAILY_ANALYZE_LIMIT', '2'))
+USER_DAILY_ANALYZE_LIMIT = int(os.environ.get('USER_DAILY_ANALYZE_LIMIT', '50'))
+IP_DAILY_ANALYZE_LIMIT = int(os.environ.get('IP_DAILY_ANALYZE_LIMIT', '20'))
+
+# Comma-separated admin allowlists (in addition to Supabase app_metadata.role=admin).
+ADMIN_EMAILS = [
+    e.strip().lower()
+    for e in os.environ.get('ADMIN_EMAILS', '').split(',')
+    if e.strip()
+]
+ADMIN_USER_IDS = [
+    u.strip()
+    for u in os.environ.get('ADMIN_USER_IDS', '').split(',')
+    if u.strip()
+]
+
 # --- Django REST Framework ---
 # Lock DRF to JSON only — we don't need the browsable HTML API renderer.
-# Disable authentication entirely — TruthLens has no login system.
-# Without this, DRF tries to import django.contrib.auth which isn't in INSTALLED_APPS.
+# Analyze endpoints stay public. History endpoints require a verified Supabase JWT.
+# UNAUTHENTICATED_USER=None avoids loading django.contrib.auth.
 REST_FRAMEWORK = {
     'DEFAULT_RENDERER_CLASSES': [
-        'rest_framework.renderers.JSONRenderer',  # All responses are JSON
+        'rest_framework.renderers.JSONRenderer',
     ],
     'DEFAULT_PARSER_CLASSES': [
-        'rest_framework.parsers.JSONParser',      # Only accept JSON request bodies
+        'rest_framework.parsers.JSONParser',
     ],
-    'DEFAULT_AUTHENTICATION_CLASSES': [],         # No auth — public API
-    'DEFAULT_PERMISSION_CLASSES': [],             # No permissions — open to all
-    'UNAUTHENTICATED_USER': None,                 # Don't load django.contrib.auth at all
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'analysis.authentication.SupabaseJWTAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.AllowAny',
+    ],
+    'UNAUTHENTICATED_USER': None,
 
-    # --- Rate Limiting ---
-    # AnonRateThrottle limits by IP address (no login system, so all users are "anon").
-    # Requests that exceed the limit receive a 429 Too Many Requests response automatically.
     'DEFAULT_THROTTLE_CLASSES': [
         'rest_framework.throttling.AnonRateThrottle',
     ],
-    # Two-tier throttle strategy — both rates are configurable via environment variables:
-    #   anon          → THROTTLE_ANON_RATE  (global fallback, default 10/minute)
-    #   analysis_anon → THROTTLE_AI_RATE    (AI endpoints only, default 3/minute)
     'DEFAULT_THROTTLE_RATES': {
         'anon': os.environ.get('THROTTLE_ANON_RATE', '10/minute'),
         'analysis_anon': os.environ.get('THROTTLE_AI_RATE', '3/minute'),
+        'analysis_user': os.environ.get('THROTTLE_USER_AI_RATE', '10/minute'),
+        'user': os.environ.get('THROTTLE_USER_RATE', '30/minute'),
     },
 
-    # Custom exception handler returns a structured JSON body on 429 instead of
-    # DRF's default {"detail": "..."} format.
     'EXCEPTION_HANDLER': 'truthlens.exceptions.throttle_exception_handler',
 }
