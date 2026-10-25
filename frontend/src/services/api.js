@@ -1,43 +1,144 @@
+// services/api.js — The single place all HTTP calls to the Django backend live.
+
 import axios from 'axios'
+import { supabase } from '../lib/supabase'
+import { getStoredGuestToken, setStoredGuestToken } from './guestToken'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000/api',
   headers: { 'Content-Type': 'application/json' },
-  timeout: 90000, // 90 s — LLM fan-out can be slow
 })
 
-// Normalize all error responses to a simple Error with a human-readable message.
-// This means callers never need to inspect err.response.data themselves.
-api.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (axios.isCancel(error)) return Promise.reject(error)
-    const data = error.response?.data
-    const message =
-      data?.error ||
-      data?.text?.[0] ||
-      data?.url?.[0] ||
-      data?.image?.[0] ||
-      error.message ||
-      'Something went wrong. Is the backend running?'
-    return Promise.reject(new Error(message))
+let guestSessionPromise = null
+
+async function ensureGuestToken() {
+  const existing = getStoredGuestToken()
+  if (existing) return existing
+  if (!guestSessionPromise) {
+    guestSessionPromise = api
+      .post('/guest/session/')
+      .then(({ data }) => {
+        const token = data?.guest_token || ''
+        if (token) setStoredGuestToken(token)
+        return token
+      })
+      .finally(() => {
+        guestSessionPromise = null
+      })
   }
-)
+  return guestSessionPromise
+}
 
-export async function analyzeArticle(text, signal) {
-  const { data } = await api.post('/analyze/', { text }, { signal })
+api.interceptors.request.use(async (config) => {
+  const url = config.url || ''
+  const isGuestSession = url.includes('/guest/session/')
+
+  if (supabase) {
+    const { data: { session } } = await supabase.auth.getSession()
+    if (session?.access_token) {
+      config.headers.Authorization = `Bearer ${session.access_token}`
+    }
+  }
+
+  const hasBearer = Boolean(config.headers?.Authorization)
+  if (!hasBearer && !isGuestSession) {
+    const guest = await ensureGuestToken()
+    if (guest) config.headers['X-Guest-Token'] = guest
+  }
+
+  if (config.data instanceof FormData) {
+    delete config.headers['Content-Type']
+  }
+  return config
+})
+
+export async function analyzeArticle(text) {
+  const { data } = await api.post('/analyze/', { text })
   return data
 }
 
-export async function analyzeUrl(pageUrl, signal) {
-  const { data } = await api.post('/analyze-url/', { url: pageUrl }, { signal })
+export async function analyzeUrl(pageUrl) {
+  const { data } = await api.post('/analyze-url/', { url: pageUrl })
   return data
 }
 
-export async function analyzeImage(file, signal) {
+export async function analyzeImage(file) {
   const formData = new FormData()
   formData.append('image', file)
-  // Do NOT set Content-Type manually — axios sets it with the correct boundary automatically
-  const { data } = await api.post('/analyze-image/', formData, { signal })
+  const { data } = await api.post('/analyze-image/', formData)
+  return data
+}
+
+export async function fetchGuestQuota() {
+  const { data } = await api.get('/guest/quota/')
+  return data
+}
+
+export async function fetchAdminMe() {
+  const { data } = await api.get('/admin/me/')
+  return data
+}
+
+export async function fetchUsageSummary({ from, to } = {}) {
+  const { data } = await api.get('/admin/usage/summary/', {
+    params: { from: from || undefined, to: to || undefined },
+  })
+  return data
+}
+
+export async function fetchUsageEvents({ user_id, guest_id, page, from, to } = {}) {
+  const { data } = await api.get('/admin/usage/events/', {
+    params: {
+      user_id: user_id || undefined,
+      guest_id: guest_id || undefined,
+      page: page || undefined,
+      from: from || undefined,
+      to: to || undefined,
+    },
+  })
+  return data
+}
+
+export async function listConversations() {
+  const { data } = await api.get('/conversations/')
+  return data
+}
+
+export async function getConversation(id) {
+  const { data } = await api.get(`/conversations/${id}/`)
+  return data
+}
+
+export async function saveConversation({
+  title,
+  input_type,
+  content,
+  input_url,
+  image_path,
+  result,
+}) {
+  const { data } = await api.post('/conversations/', {
+    title: title || '',
+    input_type,
+    content: content || '',
+    input_url: input_url || '',
+    image_path: image_path || '',
+    consensus: result?.consensus || {},
+    individual: result?.individual || [],
+  })
+  return data
+}
+
+export async function renameConversation(id, title) {
+  const { data } = await api.patch(`/conversations/${id}/`, { title })
+  return data
+}
+
+export async function deleteConversation(id) {
+  await api.delete(`/conversations/${id}/`)
+}
+
+export async function postFollowup(id, content) {
+  const { data } = await api.post(`/conversations/${id}/messages/`, { content })
   return data
 }

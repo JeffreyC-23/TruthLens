@@ -13,9 +13,9 @@
 | Date | Duration | Format | Attendees | Summary | Action Items |
 |------|----------|--------|-----------|---------|--------------|
 | 02/03| 15-20min | Remote |    All    | To introduce ourselves and plan out the project| Finalize and pick a project 
-| | | In-person / Remote | | | |
-| | | In-person / Remote | | | |
-| | | In-person / Remote | | | |
+| 03/10 | 30 min  | Remote | | | |
+| 03/17 | 45 min | Remote | | | |
+| 04/14 | 30 min | Remote | | | |
 | | | In-person / Remote | | | |
 | | | In-person / Remote | | | |
 | | | In-person / Remote | | | |
@@ -33,9 +33,10 @@
 |------|----------|--------|-----------|---------|--------------|
 | 02/01 | 5mins   | Remote | Everyone  | introduction| brainstorm ideas
 | 02/10 | 15mins  | Remote | Everyone  | Collaboration on Project slide| finished the slides
+| 02/13 | 30mins  | Remote | Ali and Jeffrey| Brainstorm about deployment to public
 | 02/20 | 20mins  | Remote | Everyone  | Expand the idea into a working project| Take on tasks for the project
 | 03/03 | 30mins  | Remote | | |
-| 02/13 | 30mins  | Remote | Ali and Jeffrey| Brainstorm about deployment to public
+| 03/ | 30mins  | Remote | 
 | | | In-person / Remote | | | |
 | | | In-person / Remote | | | |
 | | | In-person / Remote | | | |
@@ -52,23 +53,28 @@
 
 ## Meeting Notes
 
-### [Date] - [Advisor/Team] Meeting
+### [02/03] - [Advisor] Meeting
 
 **Attendees:**
-
+Everyone 
 **Discussion:**
--
+- Meeting the advisor and introducing ourselves to him.
+- List the other ideas with him.
 
 **Decisions:**
--
+- Finalize our project. 
+- Pitch him a semester long project.
 
 **Action Items:**
-- [ ] [Task] - [Owner] - [Due]
-- [ ] [Task] - [Owner] - [Due]
+- [Setting up the group project] - [Ali] - [02/10]
+- [Landing Page]  - [Jeffrey]
+- [Draft Project Proposal] - [Quang]
+- [Helping Project Proposal] - [Bryan]
+
 
 ---
 
-### 03/13 - [Team] Meeting
+### 02/13 - [Team] Meeting
 
 **Attendees:**
     Jeffrey and Ali
