@@ -1,4 +1,4 @@
-from rest_framework.throttling import AnonRateThrottle
+from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 
 
 class AnalysisAnonRateThrottle(AnonRateThrottle):
@@ -8,3 +8,9 @@ class AnalysisAnonRateThrottle(AnonRateThrottle):
     via THROTTLE_AI_RATE env var (default: 3/minute).
     """
     scope = 'analysis_anon'
+
+
+class AnalysisUserRateThrottle(UserRateThrottle):
+    """Per-authenticated-user cap for follow-ups (higher than anonymous AI)."""
+
+    scope = 'analysis_user'

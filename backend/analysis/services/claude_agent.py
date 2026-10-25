@@ -1,7 +1,12 @@
+# analysis/services/claude_agent.py — Claude-based credibility analysis agent.
+# Uses the anthropic SDK, consistent with how GPT uses the openai SDK
+# and Gemini uses the google-generativeai SDK.
+
+import json
+
 import anthropic
 from django.conf import settings
 
-from .base_agent import BaseAgent
 
 SYSTEM_PROMPT = """You are TruthLens, an elite misinformation researcher. Your mandate is to protect users by identifying deceptive, unsupported, or manipulative content with clinical precision.
 
@@ -33,7 +38,49 @@ RULES:
 - If the text is insufficient for a clear verdict, set stress_score to 50 and explicitly state "Insufficient Data" in the explanation.
 """
 
-IMAGE_PROMPT = """You are TruthLens. Analyze this image (screenshot, meme, or graphic) for misinformation.
+
+def analyze(text: str) -> dict:
+    """
+    Send article text to Claude via the anthropic SDK and return a structured credibility result.
+    Called by the orchestrator. Returns a plain Python dict.
+    """
+    # Create a fresh Anthropic client using the API key from Django settings (loaded from .env).
+    client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
+
+    message = client.messages.create(
+        model=settings.ANTHROPIC_MODEL,  # e.g. "claude-haiku-4-5-20251001", set in .env or base.py
+        max_tokens=1024,
+        temperature=0.2,  # Low temperature = more consistent, less creative/random output
+        system=SYSTEM_PROMPT,
+        messages=[
+            # User message contains the actual article text to analyze.
+            {'role': 'user', 'content': f'Analyze this article:\n\n{text}'},
+        ],
+    )
+
+    # Claude sometimes wraps its response in a markdown code block (```json ... ```)
+    # even when instructed not to. Strip the fences before parsing.
+    text = message.content[0].text.strip()
+    if text.startswith('```'):
+        # Remove opening fence (```json or ```) and closing fence (```)
+        text = text.split('\n', 1)[-1]       # drop the ```json line
+        text = text.rsplit('```', 1)[0]      # drop the trailing ```
+
+    # Parse the JSON string from Claude's response into a Python dict.
+    result = json.loads(text.strip())
+
+    # Tag the result so we know which agent produced it.
+    result['agent'] = 'claude'
+    usage = getattr(message, 'usage', None)
+    result['_usage'] = {
+        'input_tokens': getattr(usage, 'input_tokens', 0) or 0,
+        'output_tokens': getattr(usage, 'output_tokens', 0) or 0,
+        'model': settings.ANTHROPIC_MODEL,
+    }
+    return result
+
+
+IMAGE_PROMPT = """You are TruthLens. Analyze this image (screenshot, meme, or graphic) for misinformation. 
 1. Check for 'Engagement Bait' text overlays.
 2. Look for UI inconsistencies that suggest a faked screenshot (e.g., mismatched fonts in social media posts).
 3. Identify claims made in text within the image that lack a verifiable source.
@@ -42,39 +89,31 @@ IMAGE_PROMPT = """You are TruthLens. Analyze this image (screenshot, meme, or gr
 Return ONLY the standardized JSON object defined in the system prompt. Use the 0-100 stress_score guide: 0-30 credible, 31-70 mixed, 71-100 high-risk/faked."""
 
 
-class ClaudeAgent(BaseAgent):
-    AGENT_NAME = 'claude'
-
-    def _client(self) -> anthropic.Anthropic:
-        return anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
-
-    def _call_text(self, text: str) -> str:
-        message = self._client().messages.create(
-            model=settings.ANTHROPIC_MODEL,
-            max_tokens=1024,
-            temperature=0.2,
-            system=SYSTEM_PROMPT,
-            messages=[{'role': 'user', 'content': f'Analyze this article:\n\n{text}'}],
-        )
-        return message.content[0].text
-
-    def _call_image(self, image_b64: str, mime_type: str) -> str:
-        message = self._client().messages.create(
-            model=settings.ANTHROPIC_MODEL,
-            max_tokens=1024,
-            temperature=0.2,
-            system=SYSTEM_PROMPT,
-            messages=[{
-                'role': 'user',
-                'content': [
-                    {'type': 'image', 'source': {'type': 'base64', 'media_type': mime_type, 'data': image_b64}},
-                    {'type': 'text', 'text': IMAGE_PROMPT},
-                ],
-            }],
-        )
-        return message.content[0].text
-
-
-_agent = ClaudeAgent()
-analyze = _agent.analyze
-analyze_image = _agent.analyze_image
+def analyze_image(image_b64: str, mime_type: str) -> dict:
+    """Send image to Claude vision and return structured credibility result."""
+    client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
+    message = client.messages.create(
+        model=settings.ANTHROPIC_MODEL,
+        max_tokens=1024,
+        temperature=0.2,
+        system=SYSTEM_PROMPT,
+        messages=[{
+            'role': 'user',
+            'content': [
+                {'type': 'image', 'source': {'type': 'base64', 'media_type': mime_type, 'data': image_b64}},
+                {'type': 'text', 'text': IMAGE_PROMPT},
+            ],
+        }],
+    )
+    text = message.content[0].text.strip()
+    if text.startswith('```'):
+        text = text.split('\n', 1)[-1].rsplit('```', 1)[0]
+    result = json.loads(text.strip())
+    result['agent'] = 'claude'
+    usage = getattr(message, 'usage', None)
+    result['_usage'] = {
+        'input_tokens': getattr(usage, 'input_tokens', 0) or 0,
+        'output_tokens': getattr(usage, 'output_tokens', 0) or 0,
+        'model': settings.ANTHROPIC_MODEL,
+    }
+    return result

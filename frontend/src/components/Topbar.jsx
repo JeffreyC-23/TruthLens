@@ -1,0 +1,92 @@
+import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useAuth } from '../context/AuthContext'
+import { fetchAdminMe } from '../services/api'
+
+function IconSun() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+    </svg>
+  )
+}
+
+function IconMoon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+    </svg>
+  )
+}
+
+function IconLens() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
+      <path d="M3 12h2M19 12h2M12 3v2M12 19v2" strokeWidth="1.5" strokeOpacity="0.6" />
+    </svg>
+  )
+}
+
+function initials(user) {
+  const name = user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email || ''
+  const parts = String(name).split(/[\s@]+/).filter(Boolean)
+  if (!parts.length) return 'U'
+  return (parts[0][0] + (parts[1]?.[0] || '')).toUpperCase()
+}
+
+export default function Topbar({ dark, onToggleTheme, onSignIn }) {
+  const { user, signOut } = useAuth()
+  const label = user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email || ''
+  const [adminUserId, setAdminUserId] = useState(null)
+  const isAdmin = Boolean(user?.id && adminUserId === user.id)
+
+  useEffect(() => {
+    if (!user?.id) return undefined
+    const uid = user.id
+    let cancelled = false
+    fetchAdminMe()
+      .then(() => { if (!cancelled) setAdminUserId(uid) })
+      .catch(() => { if (!cancelled) setAdminUserId(null) })
+    return () => { cancelled = true }
+  }, [user])
+
+  return (
+    <header className="topbar" role="banner">
+      <Link to="/" className="navbar-logo" aria-label="TruthLens home">
+        <span className="logo-icon">
+          <IconLens />
+        </span>
+        TruthLens
+      </Link>
+
+      <div className="navbar-links">
+        {isAdmin && (
+          <Link to="/admin/usage" className="nav-text-link">Usage</Link>
+        )}
+        <button
+          className="theme-toggle"
+          onClick={onToggleTheme}
+          aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+        >
+          {dark ? <IconSun /> : <IconMoon />}
+        </button>
+
+        {user ? (
+          <div className="user-chip">
+            <span className="user-avatar" aria-hidden="true">{initials(user)}</span>
+            <span className="user-name">{label}</span>
+            <button type="button" className="sign-out-btn" onClick={signOut}>Sign out</button>
+          </div>
+        ) : (
+          <button type="button" className="sign-in-btn" onClick={onSignIn}>
+            Sign in
+          </button>
+        )}
+      </div>
+    </header>
+  )
+}

@@ -2,7 +2,7 @@
 // Shows each agent's independent result in its own card, then a merged consensus below.
 // Receives one prop: result — the full API response with { individual, consensus }.
 
-import { useTheme } from '../context/ThemeContext'
+import { useEffect, useState } from 'react'
 import StressScore from './StressScore'
 
 const LABEL_STYLES = {
@@ -68,8 +68,18 @@ const LABEL_ICONS = {
   'Likely False':           <IconX />,
 }
 
+function useDark() {
+  const [isDark, setIsDark] = useState(() => document.body.classList.contains('dark'))
+  useEffect(() => {
+    const observer = new MutationObserver(() => setIsDark(document.body.classList.contains('dark')))
+    observer.observe(document.body, { attributes: true, attributeFilter: ['class'] })
+    return () => observer.disconnect()
+  }, [])
+  return isDark
+}
+
 function LabelBadge({ label }) {
-  const { isDark } = useTheme()
+  const isDark = useDark()
   const styles = (isDark ? LABEL_DARK_STYLES : LABEL_STYLES)[label]
              || (isDark ? LABEL_DARK_STYLES : LABEL_STYLES)['Potentially Misleading']
   return (
@@ -85,7 +95,7 @@ function LabelBadge({ label }) {
 
 // A single agent's independent result card — shown once per agent.
 function AgentCard({ data }) {
-  const meta = AGENT_META[data.agent] || { label: data.agent.toUpperCase(), color: '#888' }
+  const meta = AGENT_META[data.agent] || { label: String(data.agent || 'Agent').toUpperCase(), color: '#888' }
 
   return (
     <div
@@ -180,7 +190,8 @@ function ConsensusCard({ consensus }) {
 
 // Root export — renders individual agent cards first, then the consensus card.
 export default function ResultCard({ result }) {
-  const { individual, consensus } = result
+  const individual = Array.isArray(result?.individual) ? result.individual : []
+  const consensus = result?.consensus || {}
 
   return (
     <div className="results-wrapper">

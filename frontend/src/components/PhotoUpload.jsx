@@ -1,9 +1,10 @@
-import { useState, useRef, useEffect, useMemo } from 'react'
+// components/PhotoUpload.jsx — Photo upload UI shown when user selects "Photo" pill.
+// Drop zone, file list, and Analyze button to run credibility analysis on the first image.
+
+import { useState, useRef } from 'react'
 
 const ACCEPT = 'image/png,image/jpeg,image/jpg,image/webp'
-const ALLOWED_TYPES = new Set(ACCEPT.split(','))
-const MAX_SIZE = 10 * 1024 * 1024  // 10 MB — matches the backend limit
-const SUPPORT_LABEL = 'Supports PNG, JPG, JPEG, WEBP (max 10 MB)'
+const SUPPORT_LABEL = 'Supports PNG, JPG, JPEG, WEBP'
 
 function formatSize(bytes) {
   if (bytes < 1024) return bytes + ' B'
@@ -13,27 +14,25 @@ function formatSize(bytes) {
 
 export default function PhotoUpload({ onSubmit, loading }) {
   const [files, setFiles] = useState([])
+  const [progress, setProgress] = useState({})
   const [dragging, setDragging] = useState(false)
   const inputRef = useRef(null)
 
-  const fileUrls = useMemo(
-    () => Object.fromEntries(files.map((f) => [f.name, URL.createObjectURL(f)])),
-    [files]
-  )
-
-  useEffect(() => {
-    return () => { Object.values(fileUrls).forEach(URL.revokeObjectURL) }
-  }, [fileUrls])
-
   function addFiles(fileList) {
-    const newFiles = Array.from(fileList).filter(
-      (f) => ALLOWED_TYPES.has(f.type) && f.size <= MAX_SIZE
-    )
+    const newFiles = Array.from(fileList).filter((f) => f.type.startsWith('image/'))
     setFiles((prev) => [...prev, ...newFiles])
+    newFiles.forEach((f) => {
+      setProgress((p) => ({ ...p, [f.name]: 100 }))
+    })
   }
 
   function removeFile(name) {
     setFiles((prev) => prev.filter((f) => f.name !== name))
+    setProgress((p) => {
+      const next = { ...p }
+      delete next[name]
+      return next
+    })
   }
 
   function handleDrop(e) {
@@ -51,26 +50,16 @@ export default function PhotoUpload({ onSubmit, loading }) {
     setDragging(false)
   }
 
-  function openFilePicker() {
-    inputRef.current?.click()
-  }
-
   return (
     <div className="photo-upload-panel">
       <h2 className="photo-upload-title">Upload Photo</h2>
 
       <div
-        role="button"
-        tabIndex={0}
-        aria-label="Drop an image or click to browse"
         className={`photo-upload-dropzone ${dragging ? 'photo-upload-dropzone-dragover' : ''}`}
         onDrop={handleDrop}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
-        onClick={openFilePicker}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openFilePicker() }
-        }}
+        onClick={() => inputRef.current?.click()}
       >
         <input
           ref={inputRef}
@@ -84,7 +73,7 @@ export default function PhotoUpload({ onSubmit, loading }) {
           }}
         />
         <div className="photo-upload-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
             <rect x="3" y="3" width="18" height="18" rx="2" />
             <circle cx="8.5" cy="8.5" r="1.5" />
             <path d="M21 15l-5-5L5 21" />
@@ -96,45 +85,53 @@ export default function PhotoUpload({ onSubmit, loading }) {
 
       {files.length > 0 && (
         <>
-          <ul className="photo-upload-list">
-            {files.map((file) => (
-              <li key={file.name} className="photo-upload-item">
-                <div className="photo-upload-thumb">
-                  {fileUrls[file.name] ? (
-                    <img src={fileUrls[file.name]} alt="" />
-                  ) : (
-                    <span aria-hidden="true">?</span>
-                  )}
-                </div>
-                <div className="photo-upload-item-info">
-                  <span className="photo-upload-filename">{file.name}</span>
-                  <span className="photo-upload-filesize">{formatSize(file.size)}</span>
-                </div>
-                <div className="photo-upload-item-actions">
-                  <button
-                    type="button"
-                    className="photo-upload-btn photo-upload-btn-cancel"
-                    onClick={() => removeFile(file.name)}
-                    aria-label={`Remove ${file.name}`}
-                  >
-                    &times;
-                  </button>
-                  <span className="photo-upload-btn photo-upload-btn-done" aria-hidden="true">&#10003;</span>
-                </div>
-                <div className="photo-upload-progress-wrap">
-                  <div className="photo-upload-progress-bar" style={{ width: '100%' }} />
-                </div>
-              </li>
-            ))}
-          </ul>
-          <button
-            type="button"
-            className="analyze-btn"
-            disabled={loading}
-            onClick={() => onSubmit(files[0])}
-          >
-            {loading ? 'Analyzing...' : 'Analyze'}
-          </button>
+        <ul className="photo-upload-list">
+          {files.map((file) => (
+            <li key={file.name} className="photo-upload-item">
+              <div className="photo-upload-thumb">
+                {file.type.startsWith('image/') ? (
+                  <img src={URL.createObjectURL(file)} alt="" />
+                ) : (
+                  <span>?</span>
+                )}
+              </div>
+              <div className="photo-upload-item-info">
+                <span className="photo-upload-filename">{file.name}</span>
+                <span className="photo-upload-filesize">{formatSize(file.size)}</span>
+              </div>
+              <div className="photo-upload-item-actions">
+                <button
+                  type="button"
+                  className="photo-upload-btn photo-upload-btn-cancel"
+                  onClick={() => removeFile(file.name)}
+                  aria-label="Remove"
+                >
+                  ×
+                </button>
+                <span
+                  className="photo-upload-btn photo-upload-btn-done"
+                  aria-hidden
+                >
+                  ✓
+                </span>
+              </div>
+              <div className="photo-upload-progress-wrap">
+                <div
+                  className="photo-upload-progress-bar"
+                  style={{ width: `${progress[file.name] ?? 100}%` }}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+        <button
+          type="button"
+          className="analyze-btn"
+          disabled={loading}
+          onClick={() => onSubmit(files[0])}
+        >
+          {loading ? 'Analyzing...' : 'Analyze'}
+        </button>
         </>
       )}
     </div>

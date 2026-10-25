@@ -3,6 +3,8 @@ from unittest.mock import patch
 
 from django.test import TestCase
 
+from analysis.services.guest_token import mint_guest_token
+
 MOCK_VERDICT = {
     'individual': [{'agent': 'gpt', 'label': 'Reliable', 'stress_score': 20, 'confidence': 90,
                     'explanation': 'ok', 'suspicious_claims': [], 'risky_phrases': [],
@@ -13,6 +15,11 @@ MOCK_VERDICT = {
 }
 
 VALID_TEXT = 'a' * 50
+
+
+def _guest_auth():
+    token, _, _ = mint_guest_token()
+    return {'HTTP_X_GUEST_TOKEN': token}
 
 # Patch the throttle for all view tests so the cache state from previous test runs
 # doesn't cause spurious 429s during CI.
@@ -41,6 +48,7 @@ class AnalyzeViewTest(TestCase):
             self.url,
             data=json.dumps({'text': VALID_TEXT}),
             content_type='application/json',
+            **_guest_auth(),
         )
         self.assertEqual(resp.status_code, 200)
         body = resp.json()
@@ -62,6 +70,7 @@ class AnalyzeViewTest(TestCase):
             self.url,
             data=json.dumps({'text': VALID_TEXT}),
             content_type='application/json',
+            **_guest_auth(),
         )
         self.assertEqual(resp.status_code, 500)
         self.assertIn('error', resp.json())
@@ -88,6 +97,7 @@ class AnalyzeUrlViewTest(TestCase):
             self.url,
             data=json.dumps({'url': 'https://example.com/article'}),
             content_type='application/json',
+            **_guest_auth(),
         )
         self.assertEqual(resp.status_code, 200)
         self.assertIn('consensus', resp.json())

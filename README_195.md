@@ -101,10 +101,15 @@ TruthLens is an AI-powered fake news and misinformation detector. Users submit a
 
 ## What's Next (195B)
 
-- User authentication and accounts with database integration to save analysis history.
-- Browser extension for analyzing pages in context (extension scaffolding may live alongside the web app).
+- Cloud deployment toward a production-ready release.
 - UI/UX polish and accessibility refinements.
-- Automated test suites and cloud deployment toward a production-ready release.
+- Browser extension parity for guest tokens / page analysis.
+
+## Guest quotas and admin usage
+
+- Anonymous users receive a **server-signed guest token** (`POST /api/guest/session/`), stored in the browser and sent as `X-Guest-Token`. Guests are limited to **2 analyses per UTC day** (configurable via `GUEST_DAILY_ANALYZE_LIMIT`). Signed-in users default to **50/day**; there is also an IP safety net (`IP_DAILY_ANALYZE_LIMIT`).
+- Every billable analyze call writes a `UsageEvent` (success / error / limited) with optional token and estimated cost fields.
+- **Admins** can open `/admin/usage` or call `GET /api/admin/usage/summary/`. Grant access by setting Supabase Auth `app_metadata.role` to `admin`, or by listing emails/ids in `ADMIN_EMAILS` / `ADMIN_USER_IDS` in `backend/.env`.
 
 ---
 

@@ -1,11 +1,17 @@
+// pages/Home.jsx — Main page: hero, mode selector, input, results.
+
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import ArticleInput from '../components/ArticleInput'
 import PhotoUpload from '../components/PhotoUpload'
 import UrlInput from '../components/UrlInput'
 import ResultCard from '../components/ResultCard'
 import SkeletonResults from '../components/SkeletonResults'
-import { analyzeArticle, analyzeImage, analyzeUrl } from '../services/api'
-import { useAnalyze } from '../hooks/useAnalyze'
+import { analyzeArticle, analyzeImage, analyzeUrl, fetchGuestQuota, saveConversation } from '../services/api'
+import { makeTitle, stashPending } from '../services/pendingSave'
+import { uploadAnalysisImage } from '../services/storage'
+import { useAuth } from '../context/AuthContext'
+import { useConversations } from '../context/HistoryContext'
 
 function IconArticle() {
   return (
@@ -77,36 +83,133 @@ function IconZap() {
   )
 }
 
+function analyzeErrorMessage(err) {
+  const data = err.response?.data
+  if (err.response?.status === 429 && data) {
+    const base = data.error || 'Daily analysis limit reached.'
+    const hint = data.hint ? ` ${data.hint}` : ''
+    if (typeof data.used === 'number' && typeof data.limit === 'number') {
+      return `${base} (${data.used}/${data.limit} used today).${hint}`
+    }
+    return `${base}${hint}`
+  }
+  return (
+    data?.text?.[0]
+    || data?.error
+    || data?.url?.[0]
+    || data?.image?.[0]
+    || err.message
+    || 'Something went wrong. Is the backend running?'
+  )
+}
+
 export default function Home() {
-  const { loading, error, result, analyze } = useAnalyze()
-  const [mode, setMode] = useState('article')
+  const navigate = useNavigate()
+  const { user, openLogin } = useAuth()
+  const { refresh } = useConversations()
+  const [result, setResult]             = useState(null)
+  const [loading, setLoading]           = useState(false)
+  const [error, setError]               = useState(null)
+  const [mode, setMode]                 = useState('article')
   const [analyzedImageUrl, setAnalyzedImageUrl] = useState(null)
+  const [saveState, setSaveState]       = useState(null) // 'guest' | 'saving' | 'error' | null
+  const [lastPayload, setLastPayload]   = useState(null)
+  const [quota, setQuota]               = useState(null)
 
   useEffect(() => {
     return () => { if (analyzedImageUrl) URL.revokeObjectURL(analyzedImageUrl) }
   }, [analyzedImageUrl])
 
-  function handleModeChange(newMode) {
-    setMode(newMode)
-    if (newMode !== 'photo' && analyzedImageUrl) {
-      URL.revokeObjectURL(analyzedImageUrl)
-      setAnalyzedImageUrl(null)
+  useEffect(() => {
+    let cancelled = false
+    fetchGuestQuota()
+      .then((data) => { if (!cancelled) setQuota(data) })
+      .catch(() => { if (!cancelled) setQuota(null) })
+    return () => { cancelled = true }
+  }, [user, result])
+
+  async function persistResult(payload, file) {
+    const pending = {
+      ...payload,
+      title: makeTitle(payload),
+    }
+    if (!user) {
+      stashPending(pending)
+      setLastPayload(pending)
+      setSaveState('guest')
+      return
+    }
+    setSaveState('saving')
+    try {
+      if (payload.input_type === 'image' && file && user.id) {
+        pending.image_path = await uploadAnalysisImage(user.id, file)
+      }
+      const convo = await saveConversation(pending)
+      await refresh()
+      setSaveState(null)
+      if (convo?.id) navigate(`/c/${convo.id}`)
+    } catch {
+      stashPending(pending)
+      setLastPayload(pending)
+      setSaveState('error')
     }
   }
 
-  function handleSubmit(text) {
-    analyze(analyzeArticle, text)
+  async function handleSubmit(text) {
+    setError(null); setResult(null); setSaveState(null); setLoading(true)
+    try {
+      const data = await analyzeArticle(text)
+      setResult(data)
+      await persistResult({ input_type: 'article', content: text, input_url: '', image_path: '', result: data })
+    } catch (err) {
+      setError(analyzeErrorMessage(err))
+    } finally { setLoading(false) }
   }
 
-  function handleSubmitUrl(pageUrl) {
-    if (analyzedImageUrl) { URL.revokeObjectURL(analyzedImageUrl); setAnalyzedImageUrl(null) }
-    analyze(analyzeUrl, pageUrl)
-  }
-
-  function handleSubmitImage(file) {
+  async function handleSubmitImage(file) {
+    setError(null); setResult(null); setSaveState(null)
     if (analyzedImageUrl) { URL.revokeObjectURL(analyzedImageUrl); setAnalyzedImageUrl(null) }
     setAnalyzedImageUrl(URL.createObjectURL(file))
-    analyze(analyzeImage, file)
+    setLoading(true)
+    try {
+      const data = await analyzeImage(file)
+      setResult(data)
+      await persistResult(
+        { input_type: 'image', content: file.name || 'Uploaded image', input_url: '', image_path: '', result: data },
+        file,
+      )
+    } catch (err) {
+      setError(analyzeErrorMessage(err))
+    } finally { setLoading(false) }
+  }
+
+  async function handleSubmitUrl(pageUrl) {
+    setError(null); setResult(null); setSaveState(null)
+    if (analyzedImageUrl) { URL.revokeObjectURL(analyzedImageUrl); setAnalyzedImageUrl(null) }
+    setLoading(true)
+    try {
+      const data = await analyzeUrl(pageUrl)
+      setResult(data)
+      await persistResult({ input_type: 'url', content: '', input_url: pageUrl, image_path: '', result: data })
+    } catch (err) {
+      setError(analyzeErrorMessage(err))
+    } finally { setLoading(false) }
+  }
+
+  async function retrySave() {
+    if (!lastPayload || !user) {
+      openLogin()
+      return
+    }
+    setSaveState('saving')
+    try {
+      const convo = await saveConversation(lastPayload)
+      await refresh()
+      setSaveState(null)
+      if (convo?.id) navigate(`/c/${convo.id}`)
+    } catch {
+      setSaveState('error')
+    }
   }
 
   return (
@@ -123,6 +226,21 @@ export default function Home() {
           Paste text, drop a link, or upload an image — TruthLens runs three independent AI agents
           in parallel and delivers a consensus verdict with stress scores and suspicious claims.
         </p>
+
+        {quota && (
+          <p className="quota-hint" role="status">
+            {quota.identity === 'guest'
+              ? `Free analyses today: ${quota.remaining} of ${quota.limit} remaining`
+              : `Analyses today: ${quota.remaining} of ${quota.limit} remaining`}
+            {!user && quota.remaining === 0 && (
+              <>
+                {' — '}
+                <button type="button" className="linkish" onClick={openLogin}>Sign in</button>
+                {' for a higher limit.'}
+              </>
+            )}
+          </p>
+        )}
 
         <div className="hero-stats" aria-label="Key facts">
           <span className="hero-stat">
@@ -143,11 +261,15 @@ export default function Home() {
       </section>
 
       <div className="content-area">
+        {/* Mode selector */}
         <div className="hero-pills" role="group" aria-label="Analysis mode">
           <button
             type="button"
             className={`pill${mode === 'article' ? ' pill-active' : ''}`}
-            onClick={() => handleModeChange('article')}
+            onClick={() => {
+              setMode('article')
+              if (analyzedImageUrl) { URL.revokeObjectURL(analyzedImageUrl); setAnalyzedImageUrl(null) }
+            }}
             aria-pressed={mode === 'article'}
           >
             <IconArticle />
@@ -156,7 +278,10 @@ export default function Home() {
           <button
             type="button"
             className={`pill${mode === 'url' ? ' pill-active' : ''}`}
-            onClick={() => handleModeChange('url')}
+            onClick={() => {
+              setMode('url')
+              if (analyzedImageUrl) { URL.revokeObjectURL(analyzedImageUrl); setAnalyzedImageUrl(null) }
+            }}
             aria-pressed={mode === 'url'}
           >
             <IconLink />
@@ -165,7 +290,7 @@ export default function Home() {
           <button
             type="button"
             className={`pill${mode === 'photo' ? ' pill-active' : ''}`}
-            onClick={() => handleModeChange('photo')}
+            onClick={() => setMode('photo')}
             aria-pressed={mode === 'photo'}
           >
             <IconPhoto />
@@ -175,8 +300,9 @@ export default function Home() {
 
         {mode === 'article' && <ArticleInput onSubmit={handleSubmit} loading={loading} />}
         {mode === 'url' && <UrlInput onSubmit={handleSubmitUrl} loading={loading} />}
-        {mode === 'photo' && <PhotoUpload onSubmit={handleSubmitImage} loading={loading} />}
+        {mode === 'photo'   && <PhotoUpload onSubmit={handleSubmitImage} loading={loading} />}
 
+        {/* Skeleton loader while waiting */}
         {loading && !result && !error && (
           <div
             role="status"
@@ -212,6 +338,24 @@ export default function Home() {
         )}
 
         {result && !error && <ResultCard result={result} />}
+
+        {result && !error && saveState === 'guest' && (
+          <div className="save-banner" role="status">
+            <p>Sign in to keep this analysis in your sidebar after refresh.</p>
+            <button type="button" className="sign-in-btn" onClick={openLogin}>Sign in to save</button>
+          </div>
+        )}
+        {result && !error && saveState === 'saving' && (
+          <div className="save-banner" role="status">Saving to your history…</div>
+        )}
+        {result && !error && saveState === 'error' && (
+          <div className="save-banner save-banner-error" role="alert">
+            <p>Could not save this thread.</p>
+            <button type="button" className="sign-in-btn" onClick={retrySave}>
+              {user ? 'Retry save' : 'Sign in to save'}
+            </button>
+          </div>
+        )}
       </div>
     </main>
   )
