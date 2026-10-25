@@ -27,9 +27,14 @@ jobs:
           curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz \
             | tar -xz gitleaks
           ./gitleaks detect --source . --redact=100 --report-format json --report-path gitleaks-report.json --exit-code 0
-          python3 -c 'import json; findings=json.load(open("gitleaks-report.json")); print("LEAK_COUNT", len(findings));
-[print(item.get("RuleID"), item.get("File"), item.get("StartLine")) for item in findings]'
-          test "$(python3 -c 'import json; print(len(json.load(open("gitleaks-report.json"))))')" -eq 0
+          python3 << 'PY'
+          import json
+          findings = json.load(open("gitleaks-report.json"))
+          print("LEAK_COUNT", len(findings))
+          for item in findings:
+              print(item.get("RuleID"), item.get("File"), item.get("StartLine"))
+          raise SystemExit(1 if findings else 0)
+          PY
 
   # ── Backend ────────────────────────────────────────────────────────
   backend:
