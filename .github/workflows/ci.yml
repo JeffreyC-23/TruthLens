@@ -50,7 +50,7 @@ jobs:
       - name: Run tests
         env:
           DJANGO_SECRET_KEY: ci-test-secret-key-not-for-production
-          OPENAI_API_KEY: sk-placeholder
+          OPENAI_API_KEY: placeholder
           GEMINI_API_KEY: placeholder
           ANTHROPIC_API_KEY: sk-ant-placeholder
         run: python -m pytest analysis/tests/ -v

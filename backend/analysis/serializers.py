@@ -45,11 +45,6 @@ class AnalyzeUrlRequestSerializer(serializers.Serializer):
         v = (value or '').strip()
         if not v:
             raise serializers.ValidationError('Enter a URL.')
-        # Reject explicit non-http/https schemes (ftp://, file://, etc.) before normalizing.
-        if re.match(r'^[a-zA-Z][a-zA-Z0-9+\-.]*://', v) and not re.match(r'^https?://', v, re.I):
-            raise serializers.ValidationError(
-                'Enter a valid URL (e.g. https://example.com/news/article).'
-            )
         if not re.match(r'^https?://', v, re.I):
             v = 'https://' + v.lstrip('/')
         parsed = urlparse(v)
@@ -58,3 +53,38 @@ class AnalyzeUrlRequestSerializer(serializers.Serializer):
                 'Enter a valid URL (e.g. https://example.com/news/article).'
             )
         return v
+
+
+class CreateConversationSerializer(serializers.Serializer):
+    title = serializers.CharField(max_length=200, required=False, allow_blank=True, default='')
+    input_type = serializers.ChoiceField(choices=['article', 'url', 'image'])
+    content = serializers.CharField(required=False, allow_blank=True, default='', max_length=50000)
+    input_url = serializers.CharField(required=False, allow_blank=True, default='', max_length=2048)
+    image_path = serializers.CharField(required=False, allow_blank=True, default='', max_length=512)
+    consensus = serializers.JSONField()
+    individual = serializers.JSONField()
+
+    def validate(self, attrs):
+        input_type = attrs['input_type']
+        content = (attrs.get('content') or '').strip()
+        input_url = (attrs.get('input_url') or '').strip()
+        if input_type == 'article' and len(content) < 1:
+            raise serializers.ValidationError({'content': 'Article content is required.'})
+        if input_type == 'url' and not input_url:
+            raise serializers.ValidationError({'input_url': 'A URL is required.'})
+        if not isinstance(attrs.get('consensus'), dict):
+            raise serializers.ValidationError({'consensus': 'Must be an object.'})
+        if not isinstance(attrs.get('individual'), list):
+            raise serializers.ValidationError({'individual': 'Must be a list of agent results.'})
+        attrs['content'] = content
+        attrs['input_url'] = input_url
+        attrs['image_path'] = (attrs.get('image_path') or '').strip()
+        return attrs
+
+
+class RenameConversationSerializer(serializers.Serializer):
+    title = serializers.CharField(max_length=200, trim_whitespace=True)
+
+
+class FollowupMessageSerializer(serializers.Serializer):
+    content = serializers.CharField(min_length=1, max_length=4000, trim_whitespace=True)
