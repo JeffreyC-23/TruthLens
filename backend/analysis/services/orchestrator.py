@@ -5,6 +5,7 @@
 # The view doesn't know or care which agents ran — it just gets a dict back.
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import os
 
 from .gpt_agent import analyze as gpt_analyze, analyze_image as gpt_analyze_image
 from .gemini_agent import analyze as gemini_analyze, analyze_image as gemini_analyze_image
@@ -20,11 +21,43 @@ IMAGE_AGENTS = [gpt_analyze_image, gemini_analyze_image, claude_analyze_image]
 LABEL_SEVERITY = ['Reliable', 'Potentially Misleading', 'Likely False']
 
 
+def _mock_verdict() -> dict:
+    """Return a demo result without calling external AI services."""
+    return {
+        "individual": [{
+            "agent": "mock",
+            "label": "Potentially Misleading",
+            "stress_score": 65,
+            "confidence": 0.80,
+            "explanation": "Demo-only sample result; this is not a real fact-check.",
+            "suspicious_claims": [
+                "Example claim requiring independent verification."
+            ],
+            "risky_phrases": ["unverified claim"],
+            "recommendation": "Verify this claim using reliable independent sources."
+        }],
+        "consensus": {
+            "label": "Potentially Misleading",
+            "stress_score": 65,
+            "confidence": 0.80,
+            "explanation": "Demo-only sample result; this is not a real fact-check.",
+            "suspicious_claims": [
+                "Example claim requiring independent verification."
+            ],
+            "risky_phrases": ["unverified claim"],
+            "recommendation": "Verify this claim using reliable independent sources."
+        }
+    }
+
+
 def run_analysis(text: str) -> dict:
     """
     Main entry point for credibility analysis (text).
     Runs all agents in parallel and returns an aggregated verdict.
     """
+    if os.environ.get("TRUTHLENS_MOCK_MODE") == "1":
+        return _mock_verdict()
+
     results = _run_parallel(text)
     return _aggregate(results)
 
@@ -34,6 +67,9 @@ def run_analysis_image(image_b64: str, mime_type: str) -> dict:
     Entry point for image credibility analysis.
     Runs all vision-capable agents in parallel and returns an aggregated verdict.
     """
+    if os.environ.get("TRUTHLENS_MOCK_MODE") == "1":
+        return _mock_verdict()
+
     results = _run_parallel_image(image_b64, mime_type)
     return _aggregate(results)
 

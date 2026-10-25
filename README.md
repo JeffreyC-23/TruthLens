@@ -78,7 +78,7 @@ Aggregated Analysis Result
   +--> Suspicious Claims
   +--> Recommendations
 
-## 🛠️ Tech Stack
+## Technical Stack
 
 ### Frontend
 - **Framework:** React 18 (Vite)
@@ -193,7 +193,7 @@ In the second Terminal:
 
 ---
 
-##🧪 Testing
+## Testing
 Run the backend tests:
 cd group-project-machine-ai/backend
 source venv/bin/activate

@@ -22,8 +22,9 @@ run:
   - "cd frontend && npm run dev"
 
 mock_mode:
-  available: false
-  commands: []
+  available: true
+  commands:
+    - "cd backend && TRUTHLENS_MOCK_MODE=1 DJANGO_SECRET_KEY=impl-test-secret python manage.py runserver 0.0.0.0:8000"
 
 demo:
   video: "ADD_VIDEO_LINK_HERE"
