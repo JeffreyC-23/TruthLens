@@ -27,7 +27,7 @@ mock_mode:
     - "cd backend && DJANGO_SECRET_KEY=impl-test-secret python manage.py migrate && TRUTHLENS_MOCK_MODE=1 DJANGO_SECRET_KEY=impl-test-secret python manage.py runserver 0.0.0.0:8000"
 
 demo:
-  video: "ADD_VIDEO_LINK_HERE"
+  video: https://youtu.be/6KFa2UctIww
   screenshots: []
 
 notes: "Live AI analysis requires API keys in backend/.env for OpenAI, Google Gemini, and Anthropic. Do not commit backend/.env or API keys. Backend tests and frontend build run without committing secrets."

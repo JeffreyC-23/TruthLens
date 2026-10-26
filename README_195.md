@@ -87,7 +87,7 @@ TruthLens is an AI-powered fake news and misinformation detector. Users submit a
 ## Demo
 
 - Add **screenshots** or a **GIF** here (home/input screen and results view).
-- **Video:** [Add demo video link when available]
+- **Video:** https://youtu.be/6KFa2UctIww
 
 ## Technical Stack
 

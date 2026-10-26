@@ -37,16 +37,12 @@ The system sends the content to multiple AI providers and returns an explainable
 ---
 ### Current Prototype
 
-The current prototype supports submitting article text and article images through the React frontend. The Django REST API validates the request, sends the content to the analysis services, aggregates the AI responses, and displays the final report to the user.
+The current prototype lets a user submit article text, a URL, or an article screenshot. The Django API returns an explainable report with a stress score, risky phrases, and suspicious claims. Signed-in users can save conversations. Anonymous users receive a guest token with a daily limit. Set `TRUTHLENS_MOCK_MODE=1` to run the analysis path without live AI API keys.
 
 ### Not Included Yet
 
-- User authentication and accounts.
-- Persistent user analysis history.
-- User dashboard.
-- Guest tokens.
-- Mock mode without external AI API keys.
 - Cloud deployment.
+- Deeper browser-extension integration.
 
 ---
 ## 🏗️ System Architecture
@@ -77,6 +73,7 @@ Aggregated Analysis Result
   +--> Risky Phrases
   +--> Suspicious Claims
   +--> Recommendations
+```
 
 ## Technical Stack
 
@@ -127,16 +124,18 @@ Aggregated Analysis Result
 ## ⚙️ Installation
 
 ### Backend Setup
-1. 
+1. Clone the repository and open the backend folder:
+
    ```bash
    git clone https://github.com/SJSU-CMPE-195/group-project-machine-ai.git
    cd group-project-machine-ai/backend
+   ```
 
 2. Create and activate a virtual environment:
    ```bash
    python3 -m venv venv
    source venv/bin/activate
-    ```
+   ```
 3. Install dependencies:
    ```bash
    pip install -r requirements.txt
@@ -176,17 +175,19 @@ Open two Terminal windows.
 In the first Terminal:
 
 ```bash
- cd group-project-machine-ai/backend
- source venv/bin/activate
- python manage.py runserver 0.0.0.0:8000
- ```
+cd group-project-machine-ai/backend
+source venv/bin/activate
+python manage.py runserver 0.0.0.0:8000
+```
+
 2. Start the Frontend
+
 In the second Terminal:
 
- ```bash
- cd group-project-machine-ai/frontend
- npm run dev
-  ```
+```bash
+cd group-project-machine-ai/frontend
+npm run dev
+```
 3. Open the URL printed by Vite, usually:
 
    http://localhost:5173
@@ -194,20 +195,29 @@ In the second Terminal:
 ---
 
 ## Testing
+
 Run the backend tests:
+
+```bash
 cd group-project-machine-ai/backend
 source venv/bin/activate
 python manage.py test -v 2
+```
+
 The backend tests cover request validation, serializers, API views, analysis aggregation, stress-score thresholds, duplicate claims, and duplicate phrases.
 
 Build the frontend:
+
+```bash
 cd group-project-machine-ai/frontend
 npm run build
+```
+
 The frontend build verifies that the React/Vite application compiles successfully for production.
 
 ---
 ## 🎥 Demo
-Video: ADD_VIDEO_LINK_HERE
+Video: https://youtu.be/6KFa2UctIww
 
 The demo will show a complete user journey:
 1. Open the TruthLens frontend.
@@ -216,20 +226,14 @@ The demo will show a complete user journey:
 4. Process the content through the AI analysis services.
 5. Aggregate the provider responses.
 6. Display the stress score, risky phrases, suspicious claims, and recommendations.
-Screenshots will be added to the docs/ directory before final submission.
 
 ---
 ## 🔮 What's Next
 
 Before the Project Expo, the team plans to:
-- Add user authentication and user accounts.
-- Add persistent analysis history.
-- Add a user dashboard.
-- Implement guest tokens and daily usage limits.
-- Add mock mode without external AI API keys.
-- Improve frontend accessibility and error handling.
-- Improve browser-extension integration.
 - Deploy the frontend and backend to the cloud.
+- Improve browser-extension integration.
+- Improve frontend accessibility and error handling.
 
 ---
 ## ⚖️ License
