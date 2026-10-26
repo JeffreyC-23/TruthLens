@@ -15,16 +15,16 @@ build:
   - "cd frontend && npm run build"
 
 test:
-  - "cd backend && DJANGO_SECRET_KEY=impl-test-secret python manage.py test -v 2"
+  - "cd backend && DJANGO_SECRET_KEY=impl-test-secret venv/bin/python manage.py test -v 2"
 
 run:
-  - "cd backend && source venv/bin/activate && python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+  - "cd backend && venv/bin/python manage.py migrate && venv/bin/python manage.py runserver 0.0.0.0:8000"
   - "cd frontend && npm run dev"
 
 mock_mode:
   available: true
   commands:
-    - "cd backend && DJANGO_SECRET_KEY=impl-test-secret python manage.py migrate && TRUTHLENS_MOCK_MODE=1 DJANGO_SECRET_KEY=impl-test-secret python manage.py runserver 0.0.0.0:8000"
+    - "cd backend && DJANGO_SECRET_KEY=impl-test-secret venv/bin/python manage.py migrate && TRUTHLENS_MOCK_MODE=1 DJANGO_SECRET_KEY=impl-test-secret venv/bin/python manage.py runserver 0.0.0.0:8000"
 
 demo:
   video: https://youtu.be/6KFa2UctIww
