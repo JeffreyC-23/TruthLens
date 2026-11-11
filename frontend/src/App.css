@@ -1187,6 +1187,51 @@ body.dark .error-msg {
   display: block;
 }
 
+.video-evidence {
+  width: 100%;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  box-shadow: var(--shadow-xs);
+}
+
+.video-evidence-title {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.video-transcript {
+  max-height: 12rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.video-frame-row {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+}
+
+.video-frame-img {
+  width: 9rem;
+  height: 6.75rem;
+  object-fit: cover;
+  flex: 0 0 auto;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+}
+
 /* ── Skeleton Loader ─────────────────────────────────────── */
 .skeleton-block {
   background: var(--border);

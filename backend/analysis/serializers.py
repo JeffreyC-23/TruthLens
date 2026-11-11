@@ -57,7 +57,8 @@ class AnalyzeUrlRequestSerializer(serializers.Serializer):
 
 class CreateConversationSerializer(serializers.Serializer):
     title = serializers.CharField(max_length=200, required=False, allow_blank=True, default='')
-    input_type = serializers.ChoiceField(choices=['article', 'url', 'image'])
+    page_title = serializers.CharField(max_length=300, required=False, allow_blank=True, default='')
+    input_type = serializers.ChoiceField(choices=['article', 'url', 'image', 'video'])
     content = serializers.CharField(required=False, allow_blank=True, default='', max_length=50000)
     input_url = serializers.CharField(required=False, allow_blank=True, default='', max_length=2048)
     image_path = serializers.CharField(required=False, allow_blank=True, default='', max_length=512)
@@ -72,6 +73,8 @@ class CreateConversationSerializer(serializers.Serializer):
             raise serializers.ValidationError({'content': 'Article content is required.'})
         if input_type == 'url' and not input_url:
             raise serializers.ValidationError({'input_url': 'A URL is required.'})
+        if input_type == 'video' and not content and not input_url:
+            raise serializers.ValidationError({'content': 'Video content or a link is required.'})
         if not isinstance(attrs.get('consensus'), dict):
             raise serializers.ValidationError({'consensus': 'Must be an object.'})
         if not isinstance(attrs.get('individual'), list):
@@ -79,6 +82,7 @@ class CreateConversationSerializer(serializers.Serializer):
         attrs['content'] = content
         attrs['input_url'] = input_url
         attrs['image_path'] = (attrs.get('image_path') or '').strip()
+        attrs['page_title'] = (attrs.get('page_title') or '').strip()
         return attrs
 
 

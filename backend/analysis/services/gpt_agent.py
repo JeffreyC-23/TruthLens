@@ -114,3 +114,77 @@ def analyze_image(image_b64: str, mime_type: str) -> dict:
         'model': settings.OPENAI_MODEL,
     }
     return result
+
+
+FRAME_PROMPT = """These images are time-ordered frames sampled from a single video. Judge the claims visible on screen the same way you judge a photo.
+- Identify visual logical fallacies, manipulative graphics, and text overlays.
+- Look for signs of digital manipulation or misattributed quotes.
+- Assess the credibility of text embedded in the frames.
+
+Return ONLY the standardized JSON object. Use the 0-100 stress_score guide: 0-30 credible, 31-70 mixed, 71-100 high-risk misinformation."""
+
+
+def analyze_frames(images: list) -> dict:
+    """Send every sampled frame in one vision call."""
+    client = OpenAI(api_key=settings.OPENAI_API_KEY)
+    content = [{"type": "text", "text": FRAME_PROMPT}]
+    for image_b64, mime_type in images:
+        content.append({
+            "type": "image_url",
+            "image_url": {"url": f'data:{mime_type};base64,{image_b64}'},
+        })
+    response = client.chat.completions.create(
+        model=settings.OPENAI_MODEL,
+        response_format={"type": "json_object"},
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": content},
+        ],
+        temperature=0.2,
+    )
+    result = json.loads(response.choices[0].message.content)
+    result['agent'] = 'gpt'
+    usage = getattr(response, 'usage', None)
+    result['_usage'] = {
+        'input_tokens': getattr(usage, 'prompt_tokens', 0) or 0,
+        'output_tokens': getattr(usage, 'completion_tokens', 0) or 0,
+        'model': settings.OPENAI_MODEL,
+    }
+    return result
+
+
+VIDEO_PROMPT = """This text is the spoken transcript of a user-submitted video. The images are time-ordered frames from that same video. Judge both the spoken claims and what is visible on screen.
+- Weigh the transcript and the frames together. A claim can be misleading in speech, on screen, or because the two disagree.
+- Identify visual logical fallacies, manipulative graphics, and text overlays.
+- Look for signs of digital manipulation or misattributed quotes.
+
+Return ONLY the standardized JSON object. Use the 0-100 stress_score guide: 0-30 credible, 31-70 mixed, 71-100 high-risk misinformation."""
+
+
+def analyze_video(text: str, images: list) -> dict:
+    """Send the transcript and every sampled frame in one vision call."""
+    client = OpenAI(api_key=settings.OPENAI_API_KEY)
+    content = [{"type": "text", "text": f'{VIDEO_PROMPT}\n\nTranscript:\n{text}'}]
+    for image_b64, mime_type in images:
+        content.append({
+            "type": "image_url",
+            "image_url": {"url": f'data:{mime_type};base64,{image_b64}'},
+        })
+    response = client.chat.completions.create(
+        model=settings.OPENAI_MODEL,
+        response_format={"type": "json_object"},
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": content},
+        ],
+        temperature=0.2,
+    )
+    result = json.loads(response.choices[0].message.content)
+    result['agent'] = 'gpt'
+    usage = getattr(response, 'usage', None)
+    result['_usage'] = {
+        'input_tokens': getattr(usage, 'prompt_tokens', 0) or 0,
+        'output_tokens': getattr(usage, 'completion_tokens', 0) or 0,
+        'model': settings.OPENAI_MODEL,
+    }
+    return result

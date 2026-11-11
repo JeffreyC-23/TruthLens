@@ -1,4 +1,4 @@
-# analysis/views.py — API views: text analyze, URL fetch + analyze, image analyze.
+# analysis/views.py — API views: text analyze, URL fetch + analyze, image analyze, video analyze.
 
 import base64
 import logging
@@ -13,10 +13,12 @@ from rest_framework.exceptions import AuthenticationFailed
 from .throttles import AnalysisAnonRateThrottle
 
 from .serializers import AnalyzeRequestSerializer, AnalyzeUrlRequestSerializer
-from .services.orchestrator import run_analysis, run_analysis_image
+from .services.orchestrator import run_analysis, run_analysis_frames, run_analysis_image, run_analysis_video
 from .services.url_fetch import fetch_page_text
 from .services.quota import QuotaExceeded, enforce_quota, resolve_actor
 from .services.usage import record_usage_event
+from .services.video import MAX_VIDEO_BYTES, VideoExtractError, extract_from_upload, extract_from_url
+from .services.video.extract import ALLOWED_CONTENT_TYPES, ALLOWED_EXTENSIONS
 from .models import UsageEvent
 
 MIN_EXTRACTED_TEXT_LEN = 50
@@ -120,7 +122,9 @@ class AnalyzeUrlView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
         url = serializer.validated_data['url']
-        text, fetch_err = fetch_page_text(url)
+        fetched = fetch_page_text(url)
+        text, fetch_err = fetched[0], fetched[1]
+        page_title = fetched[2] if len(fetched) > 2 else ''
         if fetch_err:
             return Response({'error': fetch_err}, status=status.HTTP_400_BAD_REQUEST)
         if not text or len(text.strip()) < MIN_EXTRACTED_TEXT_LEN:
@@ -135,11 +139,17 @@ class AnalyzeUrlView(APIView):
             )
         if len(text) > 50000:
             text = text[:50000]
+        def runner():
+            result = dict(run_analysis(text))
+            if page_title:
+                result['page_title'] = page_title
+            return result
+
         return _run_billable(
             request,
             endpoint=UsageEvent.ENDPOINT_ANALYZE_URL,
             input_chars=len(text),
-            runner=lambda: run_analysis(text),
+            runner=runner,
         )
 
 
@@ -173,4 +183,124 @@ class AnalyzeImageView(APIView):
             endpoint=UsageEvent.ENDPOINT_ANALYZE_IMAGE,
             input_chars=len(image_bytes),
             runner=lambda: run_analysis_image(image_b64, mime_type),
+        )
+
+
+def _video_content_type(uploaded) -> str:
+    raw = getattr(uploaded, 'content_type', '') or ''
+    return raw.split(';', 1)[0].strip().lower()
+
+
+def _video_public_result(result: dict, extraction) -> dict:
+    """Attach the transcript and frame previews without changing the verdict shape."""
+    public = dict(result)
+    public['video_source'] = extraction.source
+    text = (extraction.text or '')[:50000]
+    if text:
+        public['video_text'] = text
+    previews = [base64.b64encode(frame).decode('ascii') for frame in extraction.frames]
+    if previews:
+        public['preview_frames'] = previews
+        public['preview_frame'] = previews[0]
+    return public
+
+
+class AnalyzeVideoView(APIView):
+    """
+    POST multipart: a `video` file or a `url` field, not both.
+
+    Captions or a local transcript are analyzed as article text. When that text
+    is missing, sampled frames go through one multi-image vision call per agent.
+    """
+
+    throttle_classes = [AnalysisAnonRateThrottle]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        video = request.FILES.get('video')
+        raw_url = request.data.get('url') or ''
+        if not isinstance(raw_url, str):
+            raw_url = ''
+        raw_url = raw_url.strip()
+
+        if video and raw_url:
+            return Response(
+                {'error': 'Send a video file or a video link, not both.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not video and not raw_url:
+            return Response(
+                {'error': 'Send a video file or a video link.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if video:
+            suffix = ''
+            name = getattr(video, 'name', '') or ''
+            if '.' in name:
+                suffix = '.' + name.rsplit('.', 1)[-1].lower()
+            content_type = _video_content_type(video)
+            generic = {'', 'application/octet-stream', 'binary/octet-stream'}
+            if suffix not in ALLOWED_EXTENSIONS or (
+                content_type not in generic and content_type not in ALLOWED_CONTENT_TYPES
+            ):
+                return Response(
+                    {'error': 'Upload an MP4, WEBM, or MOV video.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if video.size > MAX_VIDEO_BYTES:
+                return Response(
+                    {'error': 'Video is too large. Maximum size is 80 MB.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        try:
+            actor = resolve_actor(request)
+        except AuthenticationFailed as exc:
+            return Response({'error': str(exc.detail)}, status=status.HTTP_401_UNAUTHORIZED)
+        try:
+            enforce_quota(actor)
+        except QuotaExceeded as exc:
+            record_usage_event(
+                actor=actor,
+                endpoint=UsageEvent.ENDPOINT_ANALYZE_VIDEO,
+                status=UsageEvent.STATUS_LIMITED,
+                input_chars=video.size if video else len(raw_url),
+            )
+            return Response(exc.payload, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
+        try:
+            extraction = extract_from_upload(video) if video else extract_from_url(raw_url)
+        except VideoExtractError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        text = (extraction.text or '')[:50000]
+        images = [
+            (base64.b64encode(frame).decode('ascii'), 'image/jpeg')
+            for frame in extraction.frames
+        ]
+        if extraction.kind == 'both':
+            analysis_text = f'Transcript of a user-submitted video:\n\n{text}'
+
+            def runner():
+                return _video_public_result(run_analysis_video(analysis_text, images), extraction)
+
+            input_chars = len(text)
+        elif extraction.kind == 'text':
+            analysis_text = f'Transcript of a user-submitted video:\n\n{text}'
+
+            def runner():
+                return _video_public_result(run_analysis(analysis_text), extraction)
+
+            input_chars = len(text)
+        else:
+            def runner():
+                return _video_public_result(run_analysis_frames(images), extraction)
+
+            input_chars = sum(len(frame) for frame in extraction.frames)
+
+        return _run_billable(
+            request,
+            endpoint=UsageEvent.ENDPOINT_ANALYZE_VIDEO,
+            input_chars=input_chars,
+            runner=runner,
         )

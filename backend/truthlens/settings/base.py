@@ -10,7 +10,11 @@ from dotenv import load_dotenv
 
 # Load variables from the backend/.env file into os.environ.
 # This lets us keep secrets (API keys, Django secret key) out of source code.
-load_dotenv()
+# The dev reloader keeps the environment from the first startup, so a later
+# .env edit would otherwise stay invisible until the process is killed.
+# Local runs let the file win. Production keeps variables set by the host.
+_env_overrides = os.environ.get('DJANGO_SETTINGS_MODULE', '').endswith('.local')
+load_dotenv(override=_env_overrides)
 
 # BASE_DIR resolves to the backend/ folder.
 # Path(__file__) = backend/truthlens/settings/base.py
@@ -121,7 +125,7 @@ OPENAI_MODEL = os.environ.get('OPENAI_MODEL', 'gpt-4o')
 # --- Gemini ---
 # Google Generative AI key. gemini-1.5-flash is fast and free-tier friendly.
 GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
-GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-2.5-flash')
+GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-3.8-flash')
 
 # --- Anthropic (Claude) ---
 # Anthropic API key. claude-haiku-4-5 is fast and cost-efficient.

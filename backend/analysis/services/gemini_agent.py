@@ -92,7 +92,7 @@ def analyze(text: str) -> dict:
     meta = body.get('usageMetadata') or {}
     result['_usage'] = {
         'input_tokens': int(meta.get('promptTokenCount') or 0),
-        'output_tokens': int(meta.get('candidatesTokenCount') or 0),
+        'output_tokens': int(meta.get('candidatesTokenCount') or 0) + int(meta.get('thoughtsTokenCount') or 0),
         'model': settings.GEMINI_MODEL,
     }
     return result
@@ -138,7 +138,91 @@ def analyze_image(image_b64: str, mime_type: str) -> dict:
     meta = body.get('usageMetadata') or {}
     result['_usage'] = {
         'input_tokens': int(meta.get('promptTokenCount') or 0),
-        'output_tokens': int(meta.get('candidatesTokenCount') or 0),
+        'output_tokens': int(meta.get('candidatesTokenCount') or 0) + int(meta.get('thoughtsTokenCount') or 0),
+        'model': settings.GEMINI_MODEL,
+    }
+    return result
+
+
+FRAME_PROMPT = """These images are time-ordered frames sampled from a single video. Judge the claims visible on screen the same way you judge a photo.
+- Scan for out-of-context imagery used to support unverified claims.
+- Identify faked digital elements and text claims inside the frames.
+- Determine if the frames serve as rage bait or intentional misinformation.
+
+Return ONLY the standardized JSON object. Use the 0-100 stress_score guide: 0-30 credible, 31-70 mixed, 71-100 high-risk/manipulated."""
+
+
+def analyze_frames(images: list) -> dict:
+    """Send every sampled frame in one Gemini request."""
+    model = settings.GEMINI_MODEL
+    api_key = settings.GEMINI_API_KEY
+    url = f'{GEMINI_API_BASE}/{model}:generateContent'
+    parts = [{'text': FRAME_PROMPT}]
+    for image_b64, mime_type in images:
+        parts.append({'inline_data': {'mime_type': mime_type, 'data': image_b64}})
+    payload = {
+        'system_instruction': {'parts': [{'text': SYSTEM_PROMPT}]},
+        'contents': [{'role': 'user', 'parts': parts}],
+        'generationConfig': {'responseMimeType': 'application/json', 'temperature': 0.2},
+    }
+    response = requests.post(url, params={'key': api_key}, json=payload, timeout=90)
+    try:
+        response.raise_for_status()
+    except requests.HTTPError:
+        error_msg = response.json().get('error', {}).get('message', 'unknown')
+        raise requests.HTTPError(f'Gemini API error: {response.status_code} {response.reason} — {error_msg}') from None
+    raw_text = response.json()['candidates'][0]['content']['parts'][0]['text'].strip()
+    if raw_text.startswith('```'):
+        raw_text = raw_text.split('\n', 1)[-1].rsplit('```', 1)[0]
+    result = json.loads(raw_text.strip())
+    result['agent'] = 'gemini'
+    body = response.json()
+    meta = body.get('usageMetadata') or {}
+    result['_usage'] = {
+        'input_tokens': int(meta.get('promptTokenCount') or 0),
+        'output_tokens': int(meta.get('candidatesTokenCount') or 0) + int(meta.get('thoughtsTokenCount') or 0),
+        'model': settings.GEMINI_MODEL,
+    }
+    return result
+
+
+VIDEO_PROMPT = """This text is the spoken transcript of a user-submitted video. The images are time-ordered frames from that same video. Judge both the spoken claims and what is visible on screen.
+- Weigh the transcript and the frames together. A claim can be misleading in speech, on screen, or because the two disagree.
+- Scan for out-of-context imagery and text claims inside the frames.
+- Determine if the clip serves as rage bait or intentional misinformation.
+
+Return ONLY the standardized JSON object. Use the 0-100 stress_score guide: 0-30 credible, 31-70 mixed, 71-100 high-risk/manipulated."""
+
+
+def analyze_video(text: str, images: list) -> dict:
+    """Send the transcript and every sampled frame in one Gemini request."""
+    model = settings.GEMINI_MODEL
+    api_key = settings.GEMINI_API_KEY
+    url = f'{GEMINI_API_BASE}/{model}:generateContent'
+    parts = [{'text': f'{VIDEO_PROMPT}\n\nTranscript:\n{text}'}]
+    for image_b64, mime_type in images:
+        parts.append({'inline_data': {'mime_type': mime_type, 'data': image_b64}})
+    payload = {
+        'system_instruction': {'parts': [{'text': SYSTEM_PROMPT}]},
+        'contents': [{'role': 'user', 'parts': parts}],
+        'generationConfig': {'responseMimeType': 'application/json', 'temperature': 0.2},
+    }
+    response = requests.post(url, params={'key': api_key}, json=payload, timeout=90)
+    try:
+        response.raise_for_status()
+    except requests.HTTPError:
+        error_msg = response.json().get('error', {}).get('message', 'unknown')
+        raise requests.HTTPError(f'Gemini API error: {response.status_code} {response.reason} — {error_msg}') from None
+    raw_text = response.json()['candidates'][0]['content']['parts'][0]['text'].strip()
+    if raw_text.startswith('```'):
+        raw_text = raw_text.split('\n', 1)[-1].rsplit('```', 1)[0]
+    result = json.loads(raw_text.strip())
+    result['agent'] = 'gemini'
+    body = response.json()
+    meta = body.get('usageMetadata') or {}
+    result['_usage'] = {
+        'input_tokens': int(meta.get('promptTokenCount') or 0),
+        'output_tokens': int(meta.get('candidatesTokenCount') or 0) + int(meta.get('thoughtsTokenCount') or 0),
         'model': settings.GEMINI_MODEL,
     }
     return result

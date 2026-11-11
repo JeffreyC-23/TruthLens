@@ -83,6 +83,7 @@ class AdminUsageSummaryView(APIView):
                 analyze=Count('id', filter=Q(endpoint=UsageEvent.ENDPOINT_ANALYZE)),
                 analyze_url=Count('id', filter=Q(endpoint=UsageEvent.ENDPOINT_ANALYZE_URL)),
                 analyze_image=Count('id', filter=Q(endpoint=UsageEvent.ENDPOINT_ANALYZE_IMAGE)),
+                analyze_video=Count('id', filter=Q(endpoint=UsageEvent.ENDPOINT_ANALYZE_VIDEO)),
                 followup=Count('id', filter=Q(endpoint=UsageEvent.ENDPOINT_FOLLOWUP)),
             )
             .order_by('-requests')
@@ -98,6 +99,7 @@ class AdminUsageSummaryView(APIView):
                 'analyze': row['analyze'],
                 'analyze_url': row['analyze_url'],
                 'analyze_image': row['analyze_image'],
+                'analyze_video': row['analyze_video'],
                 'followup': row['followup'],
                 'estimated_cost_usd': str(row['estimated_cost_usd'] or Decimal('0')),
                 'last_active_at': row['last_active_at'].isoformat().replace('+00:00', 'Z')
@@ -115,6 +117,7 @@ class AdminUsageSummaryView(APIView):
                 analyze=Count('id', filter=Q(endpoint=UsageEvent.ENDPOINT_ANALYZE)),
                 analyze_url=Count('id', filter=Q(endpoint=UsageEvent.ENDPOINT_ANALYZE_URL)),
                 analyze_image=Count('id', filter=Q(endpoint=UsageEvent.ENDPOINT_ANALYZE_IMAGE)),
+                analyze_video=Count('id', filter=Q(endpoint=UsageEvent.ENDPOINT_ANALYZE_VIDEO)),
             )
             .order_by('-requests')
         )
@@ -130,6 +133,7 @@ class AdminUsageSummaryView(APIView):
                 'analyze': row['analyze'],
                 'analyze_url': row['analyze_url'],
                 'analyze_image': row['analyze_image'],
+                'analyze_video': row['analyze_video'],
                 'followup': 0,
                 'estimated_cost_usd': str(row['estimated_cost_usd'] or Decimal('0')),
                 'last_active_at': row['last_active_at'].isoformat().replace('+00:00', 'Z')

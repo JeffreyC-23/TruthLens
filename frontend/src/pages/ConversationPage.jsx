@@ -21,15 +21,15 @@ function UserInputCard({ message, imageUrl }) {
   return (
     <article className="thread-user-card">
       <span className="thread-kicker">
-        {type === 'url' ? 'URL' : type === 'image' ? 'Photo' : type === 'followup' ? 'Follow-up' : 'Article'}
+        {type === 'url' ? 'URL' : type === 'image' ? 'Photo' : type === 'video' ? 'Video' : type === 'followup' ? 'Follow-up' : 'Article'}
       </span>
-      {type === 'url' && message.input_url && (
+      {(type === 'url' || type === 'video') && message.input_url && (
         <a className="thread-url" href={message.input_url} target="_blank" rel="noreferrer">
           {message.input_url}
         </a>
       )}
-      {type === 'image' && imageUrl && (
-        <img src={imageUrl} alt="Analyzed image" className="analyzed-photo-img" />
+      {(type === 'image' || type === 'video') && imageUrl && (
+        <img src={imageUrl} alt={type === 'video' ? 'Sampled video frame' : 'Analyzed image'} className="analyzed-photo-img" />
       )}
       {message.content && type !== 'followup' && (
         <p className="thread-user-text">{message.content}</p>

@@ -117,3 +117,78 @@ def analyze_image(image_b64: str, mime_type: str) -> dict:
         'model': settings.ANTHROPIC_MODEL,
     }
     return result
+
+
+FRAME_PROMPT = """These images are time-ordered frames sampled from a single video. Judge the claims visible on screen the same way you judge a photo.
+1. Check for engagement-bait text overlays.
+2. Look for signs of a faked screenshot or manipulated visual.
+3. Identify claims in the frames that lack a verifiable source.
+4. Evaluate if the visual context is being used to mislead.
+
+Return ONLY the standardized JSON object defined in the system prompt. Use the 0-100 stress_score guide: 0-30 credible, 31-70 mixed, 71-100 high-risk/faked."""
+
+
+VIDEO_PROMPT = """This text is the spoken transcript of a user-submitted video. The images are time-ordered frames from that same video. Judge both the spoken claims and what is visible on screen.
+1. Weigh the transcript and the frames together. A claim can be misleading in speech, on screen, or because the two disagree.
+2. Check for engagement-bait text overlays and signs of a manipulated visual.
+3. Identify claims that lack a verifiable source.
+
+Return ONLY the standardized JSON object defined in the system prompt. Use the 0-100 stress_score guide: 0-30 credible, 31-70 mixed, 71-100 high-risk/faked."""
+
+
+def analyze_video(text: str, images: list) -> dict:
+    """Send the transcript and every sampled frame in one Claude vision call."""
+    client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
+    content = [
+        {'type': 'image', 'source': {'type': 'base64', 'media_type': mime_type, 'data': image_b64}}
+        for image_b64, mime_type in images
+    ]
+    content.append({'type': 'text', 'text': f'{VIDEO_PROMPT}\n\nTranscript:\n{text}'})
+    message = client.messages.create(
+        model=settings.ANTHROPIC_MODEL,
+        max_tokens=1024,
+        temperature=0.2,
+        system=SYSTEM_PROMPT,
+        messages=[{'role': 'user', 'content': content}],
+    )
+    text_out = message.content[0].text.strip()
+    if text_out.startswith('```'):
+        text_out = text_out.split('\n', 1)[-1].rsplit('```', 1)[0]
+    result = json.loads(text_out.strip())
+    result['agent'] = 'claude'
+    usage = getattr(message, 'usage', None)
+    result['_usage'] = {
+        'input_tokens': getattr(usage, 'input_tokens', 0) or 0,
+        'output_tokens': getattr(usage, 'output_tokens', 0) or 0,
+        'model': settings.ANTHROPIC_MODEL,
+    }
+    return result
+
+
+def analyze_frames(images: list) -> dict:
+    """Send every sampled frame in one Claude vision call."""
+    client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
+    content = [
+        {'type': 'image', 'source': {'type': 'base64', 'media_type': mime_type, 'data': image_b64}}
+        for image_b64, mime_type in images
+    ]
+    content.append({'type': 'text', 'text': FRAME_PROMPT})
+    message = client.messages.create(
+        model=settings.ANTHROPIC_MODEL,
+        max_tokens=1024,
+        temperature=0.2,
+        system=SYSTEM_PROMPT,
+        messages=[{'role': 'user', 'content': content}],
+    )
+    text = message.content[0].text.strip()
+    if text.startswith('```'):
+        text = text.split('\n', 1)[-1].rsplit('```', 1)[0]
+    result = json.loads(text.strip())
+    result['agent'] = 'claude'
+    usage = getattr(message, 'usage', None)
+    result['_usage'] = {
+        'input_tokens': getattr(usage, 'input_tokens', 0) or 0,
+        'output_tokens': getattr(usage, 'output_tokens', 0) or 0,
+        'model': settings.ANTHROPIC_MODEL,
+    }
+    return result

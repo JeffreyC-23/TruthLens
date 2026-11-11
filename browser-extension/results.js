@@ -12,7 +12,7 @@ const AGENT_COLOR = {
 
 const AGENT_LABEL = {
   gpt: 'GPT-4o',
-  gemini: 'Gemini 2.5 Flash',
+  gemini: 'Gemini 3.8 Flash',
   claude: 'Claude Haiku 4.5',
 }
 

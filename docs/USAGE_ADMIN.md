@@ -14,7 +14,7 @@
 | Signed-in user | 50 | `USER_DAILY_ANALYZE_LIMIT` |
 | Per IP (hash) | 20 | `IP_DAILY_ANALYZE_LIMIT` |
 
-Billable endpoints: `/api/analyze/`, `/api/analyze-url/`, `/api/analyze-image/`.
+Billable endpoints: `/api/analyze/`, `/api/analyze-url/`, `/api/analyze-image/`, `/api/analyze-video/`.
 
 Over-quota responses are `429` with `{ error, limit, used, resets_at, hint }`.
 

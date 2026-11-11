@@ -5,9 +5,10 @@ import { useNavigate } from 'react-router-dom'
 import ArticleInput from '../components/ArticleInput'
 import PhotoUpload from '../components/PhotoUpload'
 import UrlInput from '../components/UrlInput'
+import VideoInput from '../components/VideoInput'
 import ResultCard from '../components/ResultCard'
 import SkeletonResults from '../components/SkeletonResults'
-import { analyzeArticle, analyzeImage, analyzeUrl, fetchGuestQuota, saveConversation } from '../services/api'
+import { analyzeArticle, analyzeImage, analyzeUrl, analyzeVideo, fetchGuestQuota, saveConversation } from '../services/api'
 import { makeTitle, stashPending } from '../services/pendingSave'
 import { uploadAnalysisImage } from '../services/storage'
 import { useAuth } from '../context/AuthContext'
@@ -31,6 +32,15 @@ function IconPhoto() {
       <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
       <circle cx="8.5" cy="8.5" r="1.5" />
       <polyline points="21 15 16 10 5 21" />
+    </svg>
+  )
+}
+
+function IconVideo() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2" y="6" width="14" height="12" rx="2" />
+      <polygon points="16 10 22 7 22 17 16 14" />
     </svg>
   )
 }
@@ -83,6 +93,21 @@ function IconZap() {
   )
 }
 
+const VIDEO_SOURCE_COPY = {
+  captions: 'Analyzed the video captions as text.',
+  transcript: 'Analyzed a local transcript of the video as text.',
+  frames: 'No speech or captions found. Analyzed sampled frames as photos.',
+  'captions+frames': 'Analyzed the captions and sampled frames together.',
+  'transcript+frames': 'Analyzed a local transcript and sampled frames together.',
+}
+
+function fileFromBase64(b64, name, type) {
+  const binary = atob(b64)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i)
+  return new File([bytes], name, { type })
+}
+
 function analyzeErrorMessage(err) {
   const data = err.response?.data
   if (err.response?.status === 429 && data) {
@@ -131,7 +156,11 @@ export default function Home() {
   async function persistResult(payload, file) {
     const pending = {
       ...payload,
-      title: makeTitle(payload),
+      page_title: payload.page_title || payload.result?.page_title || '',
+      title: makeTitle({
+        ...payload,
+        page_title: payload.page_title || payload.result?.page_title || '',
+      }),
     }
     if (!user) {
       stashPending(pending)
@@ -141,7 +170,7 @@ export default function Home() {
     }
     setSaveState('saving')
     try {
-      if (payload.input_type === 'image' && file && user.id) {
+      if ((payload.input_type === 'image' || payload.input_type === 'video') && file && user.id) {
         pending.image_path = await uploadAnalysisImage(user.id, file)
       }
       const convo = await saveConversation(pending)
@@ -183,6 +212,37 @@ export default function Home() {
     } finally { setLoading(false) }
   }
 
+  async function handleSubmitVideo({ file, pageUrl }) {
+    setError(null); setResult(null); setSaveState(null)
+    if (analyzedImageUrl) { URL.revokeObjectURL(analyzedImageUrl); setAnalyzedImageUrl(null) }
+    setLoading(true)
+    try {
+      const data = await analyzeVideo({ file, pageUrl })
+      const frames = Array.isArray(data.preview_frames)
+        ? data.preview_frames
+        : (data.preview_frame ? [data.preview_frame] : [])
+      const transcript = data.video_text || ''
+      const content = transcript || 'Sampled frames'
+      const result = { ...data, preview_frames: frames }
+      delete result.preview_frame
+      let frameFile = null
+      if (frames[0]) {
+        try {
+          frameFile = fileFromBase64(frames[0], 'video-frame.jpg', 'image/jpeg')
+        } catch {
+          frameFile = null
+        }
+      }
+      setResult(result)
+      await persistResult(
+        { input_type: 'video', content, input_url: pageUrl || '', image_path: '', result },
+        frameFile,
+      )
+    } catch (err) {
+      setError(analyzeErrorMessage(err))
+    } finally { setLoading(false) }
+  }
+
   async function handleSubmitUrl(pageUrl) {
     setError(null); setResult(null); setSaveState(null)
     if (analyzedImageUrl) { URL.revokeObjectURL(analyzedImageUrl); setAnalyzedImageUrl(null) }
@@ -190,7 +250,14 @@ export default function Home() {
     try {
       const data = await analyzeUrl(pageUrl)
       setResult(data)
-      await persistResult({ input_type: 'url', content: '', input_url: pageUrl, image_path: '', result: data })
+      await persistResult({
+        input_type: 'url',
+        content: '',
+        input_url: pageUrl,
+        image_path: '',
+        page_title: data.page_title || '',
+        result: data,
+      })
     } catch (err) {
       setError(analyzeErrorMessage(err))
     } finally { setLoading(false) }
@@ -223,7 +290,7 @@ export default function Home() {
           <span className="hero-accent">Credibility</span> Analysis
         </h1>
         <p className="tagline">
-          Paste text, drop a link, or upload an image — TruthLens runs three independent AI agents
+          Paste text, drop a link, upload an image, or send a video — TruthLens runs three independent AI agents
           in parallel and delivers a consensus verdict with stress scores and suspicious claims.
         </p>
 
@@ -296,11 +363,21 @@ export default function Home() {
             <IconPhoto />
             Photo
           </button>
+          <button
+            type="button"
+            className={`pill${mode === 'video' ? ' pill-active' : ''}`}
+            onClick={() => setMode('video')}
+            aria-pressed={mode === 'video'}
+          >
+            <IconVideo />
+            Video
+          </button>
         </div>
 
         {mode === 'article' && <ArticleInput onSubmit={handleSubmit} loading={loading} />}
         {mode === 'url' && <UrlInput onSubmit={handleSubmitUrl} loading={loading} />}
         {mode === 'photo'   && <PhotoUpload onSubmit={handleSubmitImage} loading={loading} />}
+        {mode === 'video' && <VideoInput onSubmit={handleSubmitVideo} loading={loading} />}
 
         {/* Skeleton loader while waiting */}
         {loading && !result && !error && (
@@ -308,16 +385,24 @@ export default function Home() {
             role="status"
             aria-live="polite"
             aria-label={
-              mode === 'photo' ? 'Analyzing image' : mode === 'url' ? 'Fetching URL and analyzing' : 'Analyzing article'
+              mode === 'video'
+                ? 'Reading video and analyzing'
+                : mode === 'photo'
+                  ? 'Analyzing image'
+                  : mode === 'url'
+                    ? 'Fetching URL and analyzing'
+                    : 'Analyzing article'
             }
           >
             <div className="status-msg">
               <span className="status-spinner" aria-hidden="true" />
-              {mode === 'photo'
-                ? 'Analyzing image with 3 AI models…'
-                : mode === 'url'
-                  ? 'Fetching page and analyzing with 3 AI models…'
-                  : 'Analyzing article with 3 AI models…'}
+              {mode === 'video'
+                ? 'Reading the video, then analyzing with 3 AI models…'
+                : mode === 'photo'
+                  ? 'Analyzing image with 3 AI models…'
+                  : mode === 'url'
+                    ? 'Fetching page and analyzing with 3 AI models…'
+                    : 'Analyzing article with 3 AI models…'}
             </div>
             <SkeletonResults />
           </div>
@@ -335,6 +420,30 @@ export default function Home() {
             <span className="analyzed-photo-label">Analyzed image</span>
             <img src={analyzedImageUrl} alt="The image submitted for analysis" className="analyzed-photo-img" />
           </div>
+        )}
+
+        {result && !error && result.video_source && (
+          <section className="video-evidence" aria-label="What TruthLens read">
+            <p className="input-hint">{VIDEO_SOURCE_COPY[result.video_source]}</p>
+            {result.video_text && (
+              <>
+                <h2 className="video-evidence-title">Transcript</h2>
+                <div className="video-transcript">{result.video_text}</div>
+              </>
+            )}
+            {Array.isArray(result.preview_frames) && result.preview_frames.length > 0 && (
+              <div className="video-frame-row">
+                {result.preview_frames.map((frame, index) => (
+                  <img
+                    key={`${index}-${frame.slice(0, 12)}`}
+                    src={`data:image/jpeg;base64,${frame}`}
+                    alt={`Sampled frame ${index + 1} of ${result.preview_frames.length}`}
+                    className="video-frame-img"
+                  />
+                ))}
+              </div>
+            )}
+          </section>
         )}
 
         {result && !error && <ResultCard result={result} />}

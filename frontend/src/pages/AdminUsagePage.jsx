@@ -155,6 +155,7 @@ export default function AdminUsagePage() {
                 <th>Analyze</th>
                 <th>URL</th>
                 <th>Image</th>
+                <th>Video</th>
                 <th>Est. $</th>
                 <th>Last active</th>
               </tr>
@@ -162,7 +163,7 @@ export default function AdminUsagePage() {
             <tbody>
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="muted">No usage in this window.</td>
+                  <td colSpan={8} className="muted">No usage in this window.</td>
                 </tr>
               )}
               {rows.map((row) => (
@@ -176,6 +177,7 @@ export default function AdminUsagePage() {
                   <td>{row.analyze}</td>
                   <td>{row.analyze_url}</td>
                   <td>{row.analyze_image}</td>
+                  <td>{row.analyze_video}</td>
                   <td>${Number(row.estimated_cost_usd || 0).toFixed(4)}</td>
                   <td>{row.last_active_at ? new Date(row.last_active_at).toLocaleString() : '—'}</td>
                 </tr>

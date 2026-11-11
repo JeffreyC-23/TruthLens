@@ -7,14 +7,16 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
 
-from .gpt_agent import analyze as gpt_analyze, analyze_image as gpt_analyze_image
-from .gemini_agent import analyze as gemini_analyze, analyze_image as gemini_analyze_image
-from .claude_agent import analyze as claude_analyze, analyze_image as claude_analyze_image
+from .gpt_agent import analyze as gpt_analyze, analyze_image as gpt_analyze_image, analyze_frames as gpt_analyze_frames, analyze_video as gpt_analyze_video
+from .gemini_agent import analyze as gemini_analyze, analyze_image as gemini_analyze_image, analyze_frames as gemini_analyze_frames, analyze_video as gemini_analyze_video
+from .claude_agent import analyze as claude_analyze, analyze_image as claude_analyze_image, analyze_frames as claude_analyze_frames, analyze_video as claude_analyze_video
 from .pricing import estimate_from_breakdown
 
 # All active agents. Add or remove agents here — nothing else needs to change.
 AGENTS = [gpt_analyze, gemini_analyze, claude_analyze]
 IMAGE_AGENTS = [gpt_analyze_image, gemini_analyze_image, claude_analyze_image]
+FRAME_AGENTS = [gpt_analyze_frames, gemini_analyze_frames, claude_analyze_frames]
+VIDEO_AGENTS = [gpt_analyze_video, gemini_analyze_video, claude_analyze_video]
 
 # Label severity order — used to resolve disagreements between agents.
 # Higher index = more severe.
@@ -72,6 +74,77 @@ def run_analysis_image(image_b64: str, mime_type: str) -> dict:
 
     results = _run_parallel_image(image_b64, mime_type)
     return _aggregate(results)
+
+
+def run_analysis_frames(images: list) -> dict:
+    """
+    Entry point for video frames.
+
+    `images` is a list of (base64, mime_type) pairs. Each agent receives every
+    frame in a single vision call.
+    """
+    if os.environ.get("TRUTHLENS_MOCK_MODE") == "1":
+        return _mock_verdict()
+    if not images:
+        raise RuntimeError('No frames to analyze.')
+
+    results = _run_parallel_frames(images)
+    return _aggregate(results)
+
+
+def run_analysis_video(text: str, images: list) -> dict:
+    """
+    Entry point when a video has both a transcript and sampled frames.
+
+    Each agent receives the transcript and every frame in one call.
+    """
+    if os.environ.get("TRUTHLENS_MOCK_MODE") == "1":
+        return _mock_verdict()
+    if not text or not images:
+        raise RuntimeError('Video analysis needs both a transcript and frames.')
+
+    results = _run_parallel_video(text, images)
+    return _aggregate(results)
+
+
+def _run_parallel_video(text: str, images: list) -> list:
+    """Run every video agent concurrently."""
+    results = []
+    import logging
+    with ThreadPoolExecutor(max_workers=len(VIDEO_AGENTS)) as pool:
+        futures = {
+            pool.submit(agent, text, images): getattr(agent, '__name__', 'unknown')
+            for agent in VIDEO_AGENTS
+        }
+        for future in as_completed(futures):
+            agent_name = futures[future]
+            try:
+                results.append(future.result())
+            except Exception as e:
+                logging.getLogger(__name__).warning('Agent %s failed: %s', agent_name, e)
+    if not results:
+        raise RuntimeError('All analysis agents failed. Cannot produce a result.')
+    return results
+
+
+def _run_parallel_frames(images: list) -> list:
+    """Run every frame agent concurrently. Each call includes the full frame list."""
+    results = []
+    import logging
+    with ThreadPoolExecutor(max_workers=len(FRAME_AGENTS)) as pool:
+        futures = {
+            pool.submit(agent, images): getattr(agent, '__name__', 'unknown')
+            for agent in FRAME_AGENTS
+        }
+        for future in as_completed(futures):
+            agent_name = futures[future]
+            try:
+                results.append(future.result())
+            except Exception as e:
+                logging.getLogger(__name__).warning('Agent %s failed: %s', agent_name, e)
+    if not results:
+        raise RuntimeError('All analysis agents failed. Cannot produce a result.')
+    return results
 
 
 def _run_parallel_image(image_b64: str, mime_type: str) -> list:

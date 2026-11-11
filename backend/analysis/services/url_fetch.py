@@ -234,14 +234,37 @@ def _merge_structured_and_visible_text(html: str) -> str:
     return '\n\n'.join(parts).strip()
 
 
-def fetch_page_text(url: str) -> tuple[str | None, str | None]:
+def page_headline(html: str) -> str:
+    """Article headline from Open Graph, Twitter, or the document title."""
+    if not html:
+        return ''
+    for attr, key in (
+        ('property', 'og:title'),
+        ('name', 'twitter:title'),
+    ):
+        val = _meta_tag_content(html, attr, key)
+        if val and len(val.strip()) >= 3:
+            return ' '.join(val.split())
+    title = _extract_document_title(html)
+    if not title:
+        return ''
+    return ' '.join(title.split())
+
+
+def fetch_page_text(url: str) -> tuple[str | None, str | None, str]:
     """
-    Fetch URL and return extracted text, or (None, user_safe_error).
-    Re-checks the final URL after redirects.
+    Fetch URL and return (text, user_safe_error, page_headline).
+    Re-checks the final URL after redirects. Headline is empty when the
+    response is not HTML or the page has no title.
     """
+    text, err, _headline = _fetch_page_text(url)
+    return text, err, _headline
+
+
+def _fetch_page_text(url: str) -> tuple[str | None, str | None, str]:
     ok, err = assert_public_http_url(url)
     if not ok:
-        return None, err
+        return None, err, ''
     try:
         with requests.get(
             url,
@@ -254,7 +277,7 @@ def fetch_page_text(url: str) -> tuple[str | None, str | None]:
             final = resp.url
             ok, err = assert_public_http_url(final)
             if not ok:
-                return None, 'Redirect led to a disallowed address.'
+                return None, 'Redirect led to a disallowed address.', ''
             ctype_header = resp.headers.get('Content-Type') or ''
             ctype = ctype_header.split(';')[0].strip().lower()
             raw = b''
@@ -280,22 +303,22 @@ def fetch_page_text(url: str) -> tuple[str | None, str | None]:
 
             looks_markup = (not ctype) or ('html' in ctype) or ('xml' in ctype)
             if truncated and not looks_markup:
-                return None, 'This URL returns a very large non-HTML file. Try an article page or paste the text.'
+                return None, 'This URL returns a very large non-HTML file. Try an article page or paste the text.', ''
 
             if ctype and 'html' not in ctype and 'xml' not in ctype:
-                return decoded.strip(), None
+                return decoded.strip(), None, ''
 
             text = _merge_structured_and_visible_text(decoded)
             if truncated and text:
                 logger.info('URL fetch truncated at %s bytes; extracted text length=%s', MAX_FETCH_BYTES, len(text))
-            return text, None
+            return text, None, page_headline(decoded)
     except requests.HTTPError as e:
         code = e.response.status_code if e.response is not None else None
         if code == 404:
-            return None, 'Page not found (404).'
+            return None, 'Page not found (404).', ''
         if code == 403:
-            return None, 'Access denied by the website (403).'
-        return None, 'Could not load this page. Try pasting the article text instead.'
+            return None, 'Access denied by the website (403).', ''
+        return None, 'Could not load this page. Try pasting the article text instead.', ''
     except requests.RequestException as e:
         logger.info('URL fetch failed: %s', e)
-        return None, 'Could not load this URL. Check the link or try pasting the text instead.'
+        return None, 'Could not load this URL. Check the link or try pasting the text instead.', ''

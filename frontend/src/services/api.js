@@ -69,6 +69,14 @@ export async function analyzeImage(file) {
   return data
 }
 
+export async function analyzeVideo({ file, pageUrl }) {
+  const formData = new FormData()
+  if (file) formData.append('video', file)
+  if (pageUrl) formData.append('url', pageUrl)
+  const { data } = await api.post('/analyze-video/', formData, { timeout: 180000 })
+  return data
+}
+
 export async function fetchGuestQuota() {
   const { data } = await api.get('/guest/quota/')
   return data
@@ -111,6 +119,7 @@ export async function getConversation(id) {
 
 export async function saveConversation({
   title,
+  page_title,
   input_type,
   content,
   input_url,
@@ -119,6 +128,7 @@ export async function saveConversation({
 }) {
   const { data } = await api.post('/conversations/', {
     title: title || '',
+    page_title: page_title || result?.page_title || '',
     input_type,
     content: content || '',
     input_url: input_url || '',

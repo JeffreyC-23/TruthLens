@@ -9,6 +9,8 @@ _MODEL_RATES = {
     'gpt-4o': (Decimal('2.50'), Decimal('10.00')),
     'gpt-4o-mini': (Decimal('0.15'), Decimal('0.60')),
     'gemini-2.5-flash': (Decimal('0.30'), Decimal('2.50')),
+    # Introductory price through 2026-12-31. Output includes thinking tokens.
+    'gemini-3.8-flash': (Decimal('0.75'), Decimal('3.75')),
     'gemini-1.5-flash': (Decimal('0.075'), Decimal('0.30')),
     'claude-haiku-4-5-20251001': (Decimal('1.00'), Decimal('5.00')),
     'claude-haiku-4-5': (Decimal('1.00'), Decimal('5.00')),

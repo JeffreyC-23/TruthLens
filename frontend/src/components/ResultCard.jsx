@@ -19,7 +19,7 @@ const LABEL_DARK_STYLES = {
 
 const AGENT_META = {
   gpt:    { label: 'GPT-4o',           color: '#10a37f' },
-  gemini: { label: 'Gemini 2.5 Flash', color: '#4285f4' },
+  gemini: { label: 'Gemini 3.8 Flash', color: '#4285f4' },
   claude: { label: 'Claude Haiku 4.5', color: '#cc785c' },
 }
 

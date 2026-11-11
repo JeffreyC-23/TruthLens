@@ -8,3 +8,5 @@ requests>=2.31.0
 PyJWT>=2.8
 cryptography>=42.0
 psycopg[binary]>=3.1
+faster-whisper>=1.1.0
+yt-dlp>=2024.1.0

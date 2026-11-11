@@ -18,6 +18,7 @@ from .serializers import (
     RenameConversationSerializer,
 )
 from .services.followup import answer_followup
+from .services.titles import descriptive_title
 from .throttles import AnalysisAnonRateThrottle, AnalysisUserRateThrottle
 
 logger = logging.getLogger(__name__)
@@ -82,15 +83,12 @@ def _conversation_detail(conversation: Conversation) -> dict:
 
 
 def _default_title(data: dict) -> str:
-    given = (data.get('title') or '').strip()
-    if given:
-        return given[:200]
-    if data['input_type'] == 'url' and data.get('input_url'):
-        return data['input_url'][:200]
-    if data['input_type'] == 'image':
-        return 'Photo analysis'
-    text = (data.get('content') or '').strip().replace('\n', ' ')
-    return (text[:77] + '…') if len(text) > 80 else (text or 'New analysis')
+    """Name the thread from the article, headline, transcript, or verdict.
+
+    Create always derives the title. Rename is a separate request, so a
+    generic label from the client does not stick.
+    """
+    return descriptive_title(data) or 'New analysis'
 
 
 class ConversationListCreateView(APIView):

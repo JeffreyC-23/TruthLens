@@ -17,7 +17,7 @@ TruthLens is a sophisticated web application designed to combat the spread of mi
 
 ## 📝 Project Description
 
-TruthLens helps users evaluate potentially misleading news articles. Users can submit article text or upload an article screenshot through the web application.
+TruthLens helps users evaluate potentially misleading news articles. Users can submit article text, a page link, an article screenshot, or a short video through the web application.
 
 The system sends the content to multiple AI providers and returns an explainable report containing a stress score, risky phrases, suspicious claims, and recommendations.
 
@@ -32,12 +32,15 @@ The system sends the content to multiple AI providers and returns an explainable
   - **Risky Phrases:** Highlights specific manipulative or sensationalist language.
   - **Suspicious Claims:** Extracts claims that require external verification.
 - **Vision Support:** Upload images or screenshots of news articles for OCR-based analysis and manipulation detection.
+- **Video Support:** Paste a video link or upload an MP4, WEBM, or MOV. Captions or a local transcript are analyzed as text. If the video has no usable text, TruthLens samples a few frames and analyzes them as photos.
 - **Deep/Light Mode:** Full accessibility support with a modern, high-contrast interface.
 
 ---
 ### Current Prototype
 
-The current prototype lets a user submit article text, a URL, or an article screenshot. The Django API returns an explainable report with a stress score, risky phrases, and suspicious claims. Signed-in users can save conversations. Anonymous users receive a guest token with a daily limit. Set `TRUTHLENS_MOCK_MODE=1` to run the analysis path without live AI API keys.
+The current prototype lets a user submit article text, a URL, an article screenshot, or a video. The Django API returns an explainable report with a stress score, risky phrases, and suspicious claims. Signed-in users can save conversations. Anonymous users receive a guest token with a daily limit. Set `TRUTHLENS_MOCK_MODE=1` to run the analysis path without live AI API keys.
+
+Video analysis accepts a public link (including YouTube) or an uploaded file up to 3 minutes and 80 MB. `ffmpeg` and `ffprobe` must be on `PATH`. Captions are extracted with `yt-dlp` or `ffmpeg` and do not use model tokens. Videos without captions are transcribed locally with faster-whisper (`WHISPER_MODEL`, default `base`); the model downloads once into the local cache. Speech transcription is limited to 3 minutes. A longer video is still accepted when it already has enough captions.
 
 ### Not Included Yet
 
@@ -86,6 +89,7 @@ Aggregated Analysis Result
 - **Framework:** Django 5.0 + Django REST Framework (DRF)
 - **Concurrency:** Python ThreadPoolExecutor (Parallel AI Orchestration)
 - **AI Integration:** OpenAI API, Google Gemini API, Anthropic API
+- **Video reading:** ffmpeg, yt-dlp, faster-whisper (local transcription only)
 
 ---
 ## 📁 Project Structure
@@ -115,6 +119,7 @@ Aggregated Analysis Result
 - Python 3.10 or newer
 - Node.js 18 or newer
 - npm
+- ffmpeg and ffprobe (required for video upload and for videos without captions)
 - OpenAI API key
 - Google Gemini API key
 - Anthropic API key

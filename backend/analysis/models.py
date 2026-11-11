@@ -44,11 +44,13 @@ class Message(models.Model):
     INPUT_ARTICLE = 'article'
     INPUT_URL = 'url'
     INPUT_IMAGE = 'image'
+    INPUT_VIDEO = 'video'
     INPUT_FOLLOWUP = 'followup'
     INPUT_CHOICES = [
         (INPUT_ARTICLE, 'article'),
         (INPUT_URL, 'url'),
         (INPUT_IMAGE, 'image'),
+        (INPUT_VIDEO, 'video'),
         (INPUT_FOLLOWUP, 'followup'),
     ]
 
@@ -102,11 +104,13 @@ class UsageEvent(models.Model):
     ENDPOINT_ANALYZE = 'analyze'
     ENDPOINT_ANALYZE_URL = 'analyze_url'
     ENDPOINT_ANALYZE_IMAGE = 'analyze_image'
+    ENDPOINT_ANALYZE_VIDEO = 'analyze_video'
     ENDPOINT_FOLLOWUP = 'followup'
     ENDPOINT_CHOICES = [
         (ENDPOINT_ANALYZE, 'analyze'),
         (ENDPOINT_ANALYZE_URL, 'analyze_url'),
         (ENDPOINT_ANALYZE_IMAGE, 'analyze_image'),
+        (ENDPOINT_ANALYZE_VIDEO, 'analyze_video'),
         (ENDPOINT_FOLLOWUP, 'followup'),
     ]
 
