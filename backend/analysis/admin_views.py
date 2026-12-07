@@ -10,8 +10,9 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import UsageEvent
+from .models import AccountHold, UsageEvent
 from .permissions import IsAdmin
+from .services.quota import pause_subject, resume_subject
 
 
 def _parse_date(value: str | None, *, end_of_day: bool = False):
@@ -72,6 +73,14 @@ class AdminUsageSummaryView(APIView):
         for row in counted.values('endpoint').annotate(c=Count('id')):
             totals['by_endpoint'][row['endpoint']] = row['c']
 
+        paused_rows = AccountHold.objects.filter(status=AccountHold.STATUS_PAUSED)
+        paused_users = {
+            str(uid) for uid in paused_rows.exclude(user_id__isnull=True).values_list('user_id', flat=True)
+        }
+        paused_guests = {
+            str(gid) for gid in paused_rows.exclude(guest_id__isnull=True).values_list('guest_id', flat=True)
+        }
+
         users = []
         user_rows = (
             counted.filter(user_id__isnull=False)
@@ -104,6 +113,7 @@ class AdminUsageSummaryView(APIView):
                 'estimated_cost_usd': str(row['estimated_cost_usd'] or Decimal('0')),
                 'last_active_at': row['last_active_at'].isoformat().replace('+00:00', 'Z')
                 if row['last_active_at'] else None,
+                'paused': str(row['user_id']) in paused_users,
             })
 
         guests = []
@@ -138,6 +148,7 @@ class AdminUsageSummaryView(APIView):
                 'estimated_cost_usd': str(row['estimated_cost_usd'] or Decimal('0')),
                 'last_active_at': row['last_active_at'].isoformat().replace('+00:00', 'Z')
                 if row['last_active_at'] else None,
+                'paused': gid in paused_guests,
             })
 
         return Response({
@@ -199,3 +210,44 @@ class AdminUsageEventsView(APIView):
             'total': total,
             'events': events,
         })
+
+
+class AdminAccountHoldView(APIView):
+    """Pause or resume one signed-in user or one guest."""
+
+    permission_classes = [IsAdmin]
+
+    def post(self, request):
+        action = str(request.data.get('action') or '').strip().lower()
+        user_raw = request.data.get('user_id') or None
+        guest_raw = request.data.get('guest_id') or None
+        if bool(user_raw) == bool(guest_raw):
+            return Response(
+                {'error': 'Provide a user_id or a guest_id.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            user_id = UUID(str(user_raw)) if user_raw else None
+            guest_id = UUID(str(guest_raw)) if guest_raw else None
+        except (ValueError, TypeError):
+            return Response({'error': 'Invalid id.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if action == 'pause':
+            hold = pause_subject(user_id=user_id, guest_id=guest_id, automatic=False)
+            return Response({
+                'paused': True,
+                'automatic': hold.automatic,
+                'user_id': str(user_id) if user_id else None,
+                'guest_id': str(guest_id) if guest_id else None,
+            })
+        if action == 'resume':
+            resume_subject(user_id=user_id, guest_id=guest_id)
+            return Response({
+                'paused': False,
+                'user_id': str(user_id) if user_id else None,
+                'guest_id': str(guest_id) if guest_id else None,
+            })
+        return Response(
+            {'error': 'Action must be pause or resume.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )

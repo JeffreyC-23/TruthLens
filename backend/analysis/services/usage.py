@@ -35,6 +35,7 @@ def record_usage_event(
     estimated_cost_usd: Decimal | None = None,
     provider_breakdown: dict | None = None,
     request_id: uuid.UUID | None = None,
+    tier: str = UsageEvent.TIER_FULL,
 ) -> UsageEvent:
     """Write one append-only usage row. Never raises to the caller."""
     try:
@@ -45,6 +46,7 @@ def record_usage_event(
             ip_hash=getattr(actor, 'ip_hash', '') or '',
             endpoint=endpoint,
             status=status,
+            tier=tier or UsageEvent.TIER_FULL,
             agents_invoked=agents_invoked,
             input_chars=input_chars,
             tokens_input=tokens_input,

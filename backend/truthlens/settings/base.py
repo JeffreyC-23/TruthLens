@@ -132,11 +132,19 @@ GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-3.8-flash')
 ANTHROPIC_API_KEY = os.environ.get('ANTHROPIC_API_KEY', '')
 ANTHROPIC_MODEL = os.environ.get('ANTHROPIC_MODEL', 'claude-haiku-4-5-20251001')
 
+# --- Evidence agent (keyless fact-check lookup) ---
+# Optional project key for Google's Fact Check Tools API. Users never supply this.
+# When it is empty, the Evidence agent still cites Wikipedia and leaves claims unverified.
+FACT_CHECK_API_KEY = os.environ.get('FACT_CHECK_API_KEY', '')
+
 # --- Guest tokens + daily quotas ---
 GUEST_TOKEN_SECRET = os.environ.get('GUEST_TOKEN_SECRET', '') or SECRET_KEY
 GUEST_DAILY_ANALYZE_LIMIT = int(os.environ.get('GUEST_DAILY_ANALYZE_LIMIT', '2'))
 USER_DAILY_ANALYZE_LIMIT = int(os.environ.get('USER_DAILY_ANALYZE_LIMIT', '50'))
 IP_DAILY_ANALYZE_LIMIT = int(os.environ.get('IP_DAILY_ANALYZE_LIMIT', '20'))
+# Successful analyses in this window pause the account until an admin resumes it.
+BURST_ANALYZE_LIMIT = int(os.environ.get('BURST_ANALYZE_LIMIT', '8'))
+BURST_WINDOW_SECONDS = int(os.environ.get('BURST_WINDOW_SECONDS', '600'))
 
 # Comma-separated admin allowlists (in addition to Supabase app_metadata.role=admin).
 ADMIN_EMAILS = [

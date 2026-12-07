@@ -13,9 +13,16 @@ from rest_framework.exceptions import AuthenticationFailed
 from .throttles import AnalysisAnonRateThrottle
 
 from .serializers import AnalyzeRequestSerializer, AnalyzeUrlRequestSerializer
+from .services.capabilities import VISION_UNAVAILABLE_MESSAGE, vision_available
 from .services.orchestrator import run_analysis, run_analysis_frames, run_analysis_image, run_analysis_video
 from .services.url_fetch import fetch_page_text
-from .services.quota import QuotaExceeded, enforce_quota, resolve_actor
+from .services.quota import (
+    QuotaExceeded,
+    enforce_quota,
+    guest_media_limited,
+    request_tier,
+    resolve_actor,
+)
 from .services.usage import record_usage_event
 from .services.video import MAX_VIDEO_BYTES, VideoExtractError, extract_from_upload, extract_from_url
 from .services.video.extract import ALLOWED_CONTENT_TYPES, ALLOWED_EXTENSIONS
@@ -48,32 +55,53 @@ def _usage_fields(result: dict) -> dict:
     }
 
 
+def _guest_media_block(request):
+    """Reject photo and video once a guest has used today's full checks, before any file work."""
+    try:
+        actor = resolve_actor(request)
+    except AuthenticationFailed as exc:
+        return Response({'error': str(exc.detail)}, status=status.HTTP_401_UNAUTHORIZED)
+    if guest_media_limited(actor):
+        return Response(
+            {'error': VISION_UNAVAILABLE_MESSAGE},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    return None
+
+
 def _run_billable(request, *, endpoint: str, input_chars: int, runner):
-    """Resolve actor, enforce quota, run LLM, record UsageEvent."""
+    """Resolve actor, enforce quota, run analysis, record UsageEvent.
+
+    runner receives True when this call may use the commercial models.
+    """
     try:
         actor = resolve_actor(request)
     except AuthenticationFailed as exc:
         return Response({'error': str(exc.detail)}, status=status.HTTP_401_UNAUTHORIZED)
 
+    tier = request_tier(actor)
+    commercial = tier == UsageEvent.TIER_FULL
     try:
-        enforce_quota(actor)
+        enforce_quota(actor, tier=tier)
     except QuotaExceeded as exc:
         record_usage_event(
             actor=actor,
             endpoint=endpoint,
             status=UsageEvent.STATUS_LIMITED,
             input_chars=input_chars,
+            tier=tier,
         )
         return Response(exc.payload, status=status.HTTP_429_TOO_MANY_REQUESTS)
 
     try:
-        result = runner()
+        result = runner(commercial)
         fields = _usage_fields(result)
         record_usage_event(
             actor=actor,
             endpoint=endpoint,
             status=UsageEvent.STATUS_SUCCESS,
             input_chars=input_chars,
+            tier=tier,
             **fields,
         )
         # Do not expose internal usage metering on the public analyze response.
@@ -86,6 +114,7 @@ def _run_billable(request, *, endpoint: str, input_chars: int, runner):
             endpoint=endpoint,
             status=UsageEvent.STATUS_ERROR,
             input_chars=input_chars,
+            tier=tier,
         )
         return Response(
             {'error': 'Analysis failed. Please try again later.'},
@@ -108,7 +137,7 @@ class AnalyzeView(APIView):
             request,
             endpoint=UsageEvent.ENDPOINT_ANALYZE,
             input_chars=len(text),
-            runner=lambda: run_analysis(text),
+            runner=lambda commercial: run_analysis(text, commercial=commercial),
         )
 
 
@@ -139,8 +168,8 @@ class AnalyzeUrlView(APIView):
             )
         if len(text) > 50000:
             text = text[:50000]
-        def runner():
-            result = dict(run_analysis(text))
+        def runner(commercial):
+            result = dict(run_analysis(text, commercial=commercial))
             if page_title:
                 result['page_title'] = page_title
             return result
@@ -159,6 +188,11 @@ class AnalyzeImageView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request):
+        if not vision_available():
+            return Response(
+                {'error': VISION_UNAVAILABLE_MESSAGE},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         image_file = request.FILES.get('image')
         if not image_file:
             return Response(
@@ -175,6 +209,9 @@ class AnalyzeImageView(APIView):
                 {'error': 'Image too large. Maximum size is 10 MB.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        blocked = _guest_media_block(request)
+        if blocked is not None:
+            return blocked
         image_bytes = image_file.read()
         image_b64 = base64.b64encode(image_bytes).decode('ascii')
         mime_type = image_file.content_type or 'image/jpeg'
@@ -182,7 +219,7 @@ class AnalyzeImageView(APIView):
             request,
             endpoint=UsageEvent.ENDPOINT_ANALYZE_IMAGE,
             input_chars=len(image_bytes),
-            runner=lambda: run_analysis_image(image_b64, mime_type),
+            runner=lambda _commercial: run_analysis_image(image_b64, mime_type),
         )
 
 
@@ -217,6 +254,11 @@ class AnalyzeVideoView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request):
+        if not vision_available():
+            return Response(
+                {'error': VISION_UNAVAILABLE_MESSAGE},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         video = request.FILES.get('video')
         raw_url = request.data.get('url') or ''
         if not isinstance(raw_url, str):
@@ -253,18 +295,23 @@ class AnalyzeVideoView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+        blocked = _guest_media_block(request)
+        if blocked is not None:
+            return blocked
         try:
             actor = resolve_actor(request)
         except AuthenticationFailed as exc:
             return Response({'error': str(exc.detail)}, status=status.HTTP_401_UNAUTHORIZED)
         try:
-            enforce_quota(actor)
+            # Video always spends a full check. Guests with none left were rejected above.
+            enforce_quota(actor, tier=UsageEvent.TIER_FULL)
         except QuotaExceeded as exc:
             record_usage_event(
                 actor=actor,
                 endpoint=UsageEvent.ENDPOINT_ANALYZE_VIDEO,
                 status=UsageEvent.STATUS_LIMITED,
                 input_chars=video.size if video else len(raw_url),
+                tier=UsageEvent.TIER_FULL,
             )
             return Response(exc.payload, status=status.HTTP_429_TOO_MANY_REQUESTS)
 
@@ -281,19 +328,23 @@ class AnalyzeVideoView(APIView):
         if extraction.kind == 'both':
             analysis_text = f'Transcript of a user-submitted video:\n\n{text}'
 
-            def runner():
+            def runner(_commercial):
                 return _video_public_result(run_analysis_video(analysis_text, images), extraction)
 
             input_chars = len(text)
         elif extraction.kind == 'text':
             analysis_text = f'Transcript of a user-submitted video:\n\n{text}'
 
-            def runner():
-                return _video_public_result(run_analysis(analysis_text), extraction)
+            def runner(_commercial):
+                # Video stays on the commercial models. The Evidence agent is text and URL only.
+                return _video_public_result(
+                    run_analysis(analysis_text, include_evidence=False),
+                    extraction,
+                )
 
             input_chars = len(text)
         else:
-            def runner():
+            def runner(_commercial):
                 return _video_public_result(run_analysis_frames(images), extraction)
 
             input_chars = sum(len(frame) for frame in extraction.frames)

@@ -19,7 +19,7 @@ export function HistoryProvider({ children }) {
   const navigate = useNavigate()
   const [conversations, setConversations] = useState([])
   const [loading, setLoading] = useState(false)
-  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > 860)
+  const [sidebarOpen, setSidebarOpen] = useState(false)
 
   const refresh = useCallback(async () => {
     if (!user) {

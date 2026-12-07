@@ -123,6 +123,13 @@ class UsageEvent(models.Model):
         (STATUS_LIMITED, 'limited'),
     ]
 
+    TIER_FULL = 'full'
+    TIER_FREE = 'free'
+    TIER_CHOICES = [
+        (TIER_FULL, 'full'),
+        (TIER_FREE, 'free'),
+    ]
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user_id = models.UUIDField(null=True, blank=True, db_index=True)
     guest_id = models.UUIDField(null=True, blank=True, db_index=True)
@@ -130,6 +137,7 @@ class UsageEvent(models.Model):
     ip_hash = models.CharField(max_length=64, blank=True, default='', db_index=True)
     endpoint = models.CharField(max_length=32, choices=ENDPOINT_CHOICES)
     status = models.CharField(max_length=16, choices=STATUS_CHOICES)
+    tier = models.CharField(max_length=16, choices=TIER_CHOICES, default=TIER_FULL)
     agents_invoked = models.PositiveSmallIntegerField(default=0)
     input_chars = models.PositiveIntegerField(default=0)
     tokens_input = models.PositiveIntegerField(null=True, blank=True)
@@ -153,3 +161,50 @@ class UsageEvent(models.Model):
     def __str__(self):
         who = self.email or self.user_id or self.guest_id or 'anon'
         return f'{self.endpoint}:{self.status}:{who}'
+
+
+class AccountHold(models.Model):
+    """Pause a signed-in user or a guest until an admin resumes them.
+
+    A paused row blocks analysis. Resume keeps the row as active and records
+    when the pause was cleared, so the same burst does not immediately pause
+    them again. The next burst starts from that time.
+    """
+
+    STATUS_PAUSED = 'paused'
+    STATUS_ACTIVE = 'active'
+    STATUS_CHOICES = [
+        (STATUS_PAUSED, 'paused'),
+        (STATUS_ACTIVE, 'active'),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user_id = models.UUIDField(null=True, blank=True)
+    guest_id = models.UUIDField(null=True, blank=True)
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default=STATUS_PAUSED)
+    automatic = models.BooleanField(default=False)
+    released_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'account_holds'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['user_id'],
+                condition=models.Q(user_id__isnull=False),
+                name='account_hold_user_unique',
+            ),
+            models.UniqueConstraint(
+                fields=['guest_id'],
+                condition=models.Q(guest_id__isnull=False),
+                name='account_hold_guest_unique',
+            ),
+            models.CheckConstraint(
+                check=models.Q(user_id__isnull=False) | models.Q(guest_id__isnull=False),
+                name='account_hold_has_subject',
+            ),
+        ]
+
+    def __str__(self):
+        who = self.user_id or self.guest_id
+        return f'{self.status}:{who}'

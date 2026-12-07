@@ -9,6 +9,7 @@ import VideoInput from '../components/VideoInput'
 import ResultCard from '../components/ResultCard'
 import SkeletonResults from '../components/SkeletonResults'
 import { analyzeArticle, analyzeImage, analyzeUrl, analyzeVideo, fetchGuestQuota, saveConversation } from '../services/api'
+import { checkerNotice, mediaInputsEnabled } from '../services/capabilities'
 import { makeTitle, stashPending } from '../services/pendingSave'
 import { uploadAnalysisImage } from '../services/storage'
 import { useAuth } from '../context/AuthContext'
@@ -145,6 +146,9 @@ export default function Home() {
     return () => { if (analyzedImageUrl) URL.revokeObjectURL(analyzedImageUrl) }
   }, [analyzedImageUrl])
 
+  const visionEnabled = mediaInputsEnabled(quota)
+  const checkerNote = checkerNotice(quota)
+
   useEffect(() => {
     let cancelled = false
     fetchGuestQuota()
@@ -152,6 +156,16 @@ export default function Home() {
       .catch(() => { if (!cancelled) setQuota(null) })
     return () => { cancelled = true }
   }, [user, result])
+
+  useEffect(() => {
+    if (!visionEnabled && (mode === 'photo' || mode === 'video')) {
+      setMode('article')
+      if (analyzedImageUrl) {
+        URL.revokeObjectURL(analyzedImageUrl)
+        setAnalyzedImageUrl(null)
+      }
+    }
+  }, [visionEnabled, mode, analyzedImageUrl])
 
   async function persistResult(payload, file) {
     const pending = {
@@ -290,16 +304,17 @@ export default function Home() {
           <span className="hero-accent">Credibility</span> Analysis
         </h1>
         <p className="tagline">
-          Paste text, drop a link, upload an image, or send a video — TruthLens runs three independent AI agents
-          in parallel and delivers a consensus verdict with stress scores and suspicious claims.
+          {visionEnabled
+            ? 'Paste text, drop a link, upload an image, or send a video. TruthLens returns an explainable verdict with a stress score, suspicious claims, and sources.'
+            : 'Paste text or drop a link. TruthLens returns an explainable verdict with a stress score, suspicious claims, and sources.'}
         </p>
 
         {quota && (
           <p className="quota-hint" role="status">
             {quota.identity === 'guest'
-              ? `Free analyses today: ${quota.remaining} of ${quota.limit} remaining`
+              ? `Full checks today: ${quota.full_remaining ?? quota.remaining} of ${quota.limit} remaining`
               : `Analyses today: ${quota.remaining} of ${quota.limit} remaining`}
-            {!user && quota.remaining === 0 && (
+            {!user && quota.remaining === 0 && quota.mode !== 'free_check' && !quota.paused && (
               <>
                 {' — '}
                 <button type="button" className="linkish" onClick={openLogin}>Sign in</button>
@@ -357,8 +372,11 @@ export default function Home() {
           <button
             type="button"
             className={`pill${mode === 'photo' ? ' pill-active' : ''}`}
-            onClick={() => setMode('photo')}
+            onClick={visionEnabled ? () => setMode('photo') : undefined}
             aria-pressed={mode === 'photo'}
+            aria-disabled={!visionEnabled}
+            disabled={!visionEnabled}
+            aria-describedby={visionEnabled ? undefined : 'vision-unavailable'}
           >
             <IconPhoto />
             Photo
@@ -366,13 +384,22 @@ export default function Home() {
           <button
             type="button"
             className={`pill${mode === 'video' ? ' pill-active' : ''}`}
-            onClick={() => setMode('video')}
+            onClick={visionEnabled ? () => setMode('video') : undefined}
             aria-pressed={mode === 'video'}
+            aria-disabled={!visionEnabled}
+            disabled={!visionEnabled}
+            aria-describedby={visionEnabled ? undefined : 'vision-unavailable'}
           >
             <IconVideo />
             Video
           </button>
         </div>
+
+        {checkerNote && (
+          <p id="vision-unavailable" className="vision-note" role="status">
+            {checkerNote}
+          </p>
+        )}
 
         {mode === 'article' && <ArticleInput onSubmit={handleSubmit} loading={loading} />}
         {mode === 'url' && <UrlInput onSubmit={handleSubmitUrl} loading={loading} />}
@@ -397,12 +424,12 @@ export default function Home() {
             <div className="status-msg">
               <span className="status-spinner" aria-hidden="true" />
               {mode === 'video'
-                ? 'Reading the video, then analyzing with 3 AI models…'
+                ? 'Reading the video, then analyzing…'
                 : mode === 'photo'
-                  ? 'Analyzing image with 3 AI models…'
+                  ? 'Analyzing image…'
                   : mode === 'url'
-                    ? 'Fetching page and analyzing with 3 AI models…'
-                    : 'Analyzing article with 3 AI models…'}
+                    ? 'Fetching the page, then checking it…'
+                    : 'Checking the article…'}
             </div>
             <SkeletonResults />
           </div>
