@@ -6,7 +6,7 @@ import { useAppConfig } from './AppConfigContext'
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
-  const { desktop, desktopUserId, loading: configLoading } = useAppConfig()
+  const { desktop, desktopUserId, displayName, loading: configLoading } = useAppConfig()
   const [session, setSession] = useState(null)
   const [sessionLoading, setSessionLoading] = useState(() => Boolean(supabase) && !desktop)
   const [authError, setAuthError] = useState(null)
@@ -63,9 +63,9 @@ export function AuthProvider({ children }) {
     return {
       id: desktopUserId,
       email: 'local@truthlens',
-      user_metadata: { full_name: 'Local user' },
+      user_metadata: { full_name: displayName || 'Local user' },
     }
-  }, [desktop, desktopUserId])
+  }, [desktop, desktopUserId, displayName])
 
   const loading = configLoading || (!desktop && Boolean(supabase) && sessionLoading)
 

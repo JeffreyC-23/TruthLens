@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { useAppConfig } from '../context/AppConfigContext'
 import { useConversations } from '../context/HistoryContext'
 import { fetchAdminMe } from '../services/api'
 
@@ -40,17 +41,26 @@ function IconLens() {
   )
 }
 
-function initials(user) {
-  const name = user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email || ''
-  const parts = String(name).split(/[\s@]+/).filter(Boolean)
+function initialsFromLabel(label) {
+  const parts = String(label || '').split(/[\s@]+/).filter(Boolean)
   if (!parts.length) return 'U'
   return (parts[0][0] + (parts[1]?.[0] || '')).toUpperCase()
 }
 
+function formatSpend(value) {
+  const n = Number(value || 0)
+  if (!Number.isFinite(n)) return '$0.00'
+  if (n > 0 && n < 0.01) return `$${n.toFixed(4)}`
+  return `$${n.toFixed(2)}`
+}
+
 export default function Topbar({ dark, onToggleTheme, onSignIn }) {
   const { user, signOut, desktop } = useAuth()
+  const { spend, displayName } = useAppConfig()
   const { sidebarOpen, setSidebarOpen } = useConversations()
-  const label = user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email || ''
+  const label = desktop
+    ? (displayName || user?.user_metadata?.full_name || 'Local user')
+    : (user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email || '')
   const [adminUserId, setAdminUserId] = useState(null)
   const isAdmin = Boolean(!desktop && user?.id && adminUserId === user.id)
 
@@ -89,6 +99,13 @@ export default function Topbar({ dark, onToggleTheme, onSignIn }) {
       </div>
 
       <div className="navbar-links">
+        <Link
+          to="/settings#spending"
+          className="spend-chip"
+          title="Estimated TruthLens spend on this computer"
+        >
+          Spent {formatSpend(spend?.total_spent_usd)}
+        </Link>
         <Link to="/settings" className="nav-text-link">Settings</Link>
         {isAdmin && (
           <Link to="/admin/usage" className="nav-text-link">Usage</Link>
@@ -103,13 +120,13 @@ export default function Topbar({ dark, onToggleTheme, onSignIn }) {
         </button>
 
         {desktop ? (
-          <span className="user-chip local-chip" title="History stays on this computer">
-            <span className="user-avatar" aria-hidden="true">L</span>
-            <span className="user-name">Local</span>
-          </span>
+          <Link to="/settings#profile" className="user-chip local-chip" title="Edit your name in Settings">
+            <span className="user-avatar" aria-hidden="true">{initialsFromLabel(label)}</span>
+            <span className="user-name">{label}</span>
+          </Link>
         ) : user ? (
           <div className="user-chip">
-            <span className="user-avatar" aria-hidden="true">{initials(user)}</span>
+            <span className="user-avatar" aria-hidden="true">{initialsFromLabel(label)}</span>
             <span className="user-name">{label}</span>
             <button type="button" className="sign-out-btn" onClick={signOut}>Sign out</button>
           </div>

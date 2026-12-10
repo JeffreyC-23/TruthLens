@@ -1,10 +1,11 @@
-"""Local Settings API — BYOK key status and save (desktop / open-source release)."""
+"""Local Settings API — BYOK keys, display name, credits, and spend."""
 
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .services.local_keys import key_status, save_keys
+from .services.local_spend import spend_summary
 
 
 class SettingsStatusView(APIView):
@@ -27,3 +28,12 @@ class SettingsKeysView(APIView):
         except ValueError as exc:
             return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(result)
+
+
+class SettingsSpendView(APIView):
+    authentication_classes = []
+    permission_classes = []
+    throttle_classes = []
+
+    def get(self, request):
+        return Response(spend_summary())

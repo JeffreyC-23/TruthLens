@@ -44,3 +44,27 @@ def test_settings_status_endpoint(client):
     body = response.json()
     assert body['desktop'] is True
     assert 'keys' in body
+    assert 'display_name' in body
+    assert 'credits' in body
+
+
+def test_save_display_name_and_credits(env_file):
+    status = local_keys.save_keys({
+        'display_name': 'Jeffrey',
+        'credits': {'openai': '10', 'gemini': '5.5', 'claude': ''},
+    })
+    assert status['display_name'] == 'Jeffrey'
+    assert status['credits']['openai'] == '10.00'
+    assert status['credits']['gemini'] == '5.50'
+    text = env_file.read_text(encoding='utf-8')
+    assert 'DESKTOP_DISPLAY_NAME=Jeffrey' in text
+
+
+@pytest.mark.django_db
+def test_settings_spend_endpoint(client):
+    response = client.get('/api/settings/spend/')
+    assert response.status_code == 200
+    body = response.json()
+    assert 'total_spent_usd' in body
+    assert 'providers' in body
+    assert len(body['providers']) == 3

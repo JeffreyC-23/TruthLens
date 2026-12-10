@@ -171,3 +171,8 @@ export async function saveSettingsKeys(payload) {
   const { data } = await api.put('/settings/keys/', payload)
   return data
 }
+
+export async function fetchSettingsSpend() {
+  const { data } = await api.get('/settings/spend/')
+  return data
+}

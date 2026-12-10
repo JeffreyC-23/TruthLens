@@ -12,7 +12,9 @@ import { analyzeArticle, analyzeImage, analyzeUrl, analyzeVideo, fetchGuestQuota
 import { checkerNotice, mediaInputsEnabled } from '../services/capabilities'
 import { makeTitle, stashPending } from '../services/pendingSave'
 import { uploadAnalysisImage } from '../services/storage'
+import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
+import { useAppConfig } from '../context/AppConfigContext'
 import { useConversations } from '../context/HistoryContext'
 
 function IconArticle() {
@@ -131,7 +133,8 @@ function analyzeErrorMessage(err) {
 
 export default function Home() {
   const navigate = useNavigate()
-  const { user, openLogin } = useAuth()
+  const { user, openLogin, desktop } = useAuth()
+  const { refresh: refreshConfig } = useAppConfig()
   const { refresh } = useConversations()
   const [result, setResult]             = useState(null)
   const [loading, setLoading]           = useState(false)
@@ -184,11 +187,19 @@ export default function Home() {
     }
     setSaveState('saving')
     try {
-      if ((payload.input_type === 'image' || payload.input_type === 'video') && file && user.id) {
+      // Desktop / no Supabase: skip cloud image upload so history still saves to SQLite.
+      const canUpload = Boolean(supabase) && !desktop
+      if (
+        canUpload
+        && (payload.input_type === 'image' || payload.input_type === 'video')
+        && file
+        && user.id
+      ) {
         pending.image_path = await uploadAnalysisImage(user.id, file)
       }
       const convo = await saveConversation(pending)
       await refresh()
+      refreshConfig?.()
       setSaveState(null)
       if (convo?.id) navigate(`/c/${convo.id}`)
     } catch {

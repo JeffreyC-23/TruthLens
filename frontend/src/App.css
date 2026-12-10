@@ -2233,3 +2233,113 @@ body.dark .result-recommendation svg {
     flex-direction: column;
   }
 }
+
+/* ── Spend chip + spending section ───────────────────────── */
+.spend-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-subtle, var(--bg));
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.spend-chip:hover {
+  color: var(--text);
+  border-color: var(--accent, #2563eb);
+}
+
+.local-chip {
+  text-decoration: none;
+  color: inherit;
+}
+
+.settings-block {
+  margin-bottom: 1.25rem;
+}
+
+.settings-subhead {
+  margin: 0.75rem 0 0.35rem;
+  font-size: 0.95rem;
+}
+
+.spend-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: baseline;
+  margin: 0.75rem 0 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-subtle, var(--bg));
+}
+
+.spend-provider-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.spend-provider-card {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 0.85rem 1rem;
+  background: var(--bg);
+}
+
+.spend-provider-card h3 {
+  margin: 0 0 0.55rem;
+  font-size: 0.95rem;
+}
+
+.spend-provider-card p {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0.25rem 0;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.spend-provider-card a {
+  display: inline-block;
+  margin-top: 0.55rem;
+  font-size: 0.85rem;
+  font-weight: 650;
+  color: var(--accent, #2563eb);
+}
+
+.spend-recent ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.spend-recent li {
+  display: grid;
+  grid-template-columns: 1.1fr 0.7fr 0.7fr 1.4fr;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm, 6px);
+}
+
+@media (max-width: 900px) {
+  .spend-provider-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .spend-recent li {
+    grid-template-columns: 1fr 1fr;
+  }
+}
