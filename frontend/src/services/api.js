@@ -152,3 +152,13 @@ export async function postFollowup(id, content) {
   const { data } = await api.post(`/conversations/${id}/messages/`, { content })
   return data
 }
+
+export async function fetchSettingsStatus() {
+  const { data } = await api.get('/settings/status/')
+  return data
+}
+
+export async function saveSettingsKeys(payload) {
+  const { data } = await api.put('/settings/keys/', payload)
+  return data
+}

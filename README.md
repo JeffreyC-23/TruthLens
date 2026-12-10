@@ -44,8 +44,32 @@ Video analysis accepts a public link (including YouTube) or an uploaded file up 
 
 ### Not Included Yet
 
-- Cloud deployment.
 - Deeper browser-extension integration.
+
+---
+
+## Get the app (download and run)
+
+TruthLens is distributed as **GitHub Release** zip files (not GitHub Packages). No cloud host is required. You run it on your computer and use **your own** OpenAI, Google Gemini, and Anthropic API keys.
+
+1. Open the repository **[Releases](https://github.com/SJSU-CMPE-195/group-project-machine-ai/releases)** page.
+2. Download the zip for your system:
+   - **Apple Silicon Mac** (M1/M2/M3/M4): `TruthLens-macos-arm64.zip`
+   - **Intel Mac**: `TruthLens-macos-intel.zip`
+   - **Windows**: `TruthLens-windows.zip`
+   - **Linux**: `TruthLens-linux.zip`
+3. Unzip the folder anywhere.
+4. Double-click **`RUN_FIRST`** (`.command` on Mac, `.bat` on Windows, `.sh` on Linux). The first run installs Python tools in the background — you do not need to know coding.
+5. Your browser opens TruthLens. Click **Settings** and follow the picture guides to create and paste your API keys.
+6. Return to Analyze and try an article, link, photo, or video.
+
+**macOS security:** if macOS blocks the first open, go to **System Settings → Privacy & Security → Open Anyway**, or Control-click `RUN_FIRST.command` → Open.
+
+**What stays on your computer:** API keys and chat history use a local SQLite file inside the app folder. Nothing is sent to the team’s cloud database.
+
+**For graders / developers:** the full source code remains in this GitHub repository (Code tab). Releases are only the easy download path.
+
+**Maintainers:** push a `v*` tag (or run **Actions → Build TruthLens Release Zips**) to build and attach the four zips. See [`packaging/`](packaging/) and [`.github/workflows/release.yml`](.github/workflows/release.yml).
 
 ---
 ## 🏗️ System Architecture
@@ -236,7 +260,7 @@ The demo will show a complete user journey:
 ## 🔮 What's Next
 
 Before the Project Expo, the team plans to:
-- Deploy the frontend and backend to the cloud.
+- Publish GitHub Release zips and polish the in-app API key guides.
 - Improve browser-extension integration.
 - Improve frontend accessibility and error handling.
 

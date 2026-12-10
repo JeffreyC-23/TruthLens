@@ -1,0 +1,61 @@
+name: Build TruthLens Release Zips
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing release tag to attach zips to (e.g. v1.0.0). Leave empty to build artifacts only."
+        required: false
+        default: ""
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Assemble release zips
+        working-directory: .
+        run: |
+          chmod +x packaging/assemble_release.sh
+          ./packaging/assemble_release.sh
+        env:
+          # Public release: do not inject team Supabase credentials.
+          VITE_API_URL: /api
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: TruthLens-release-zips
+          path: dist/release/*.zip
+
+      - name: Upload release assets
+        if: ${{ github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.event.inputs.release_tag != '') }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.release_tag || github.ref_name }}
+          files: |
+            dist/release/TruthLens-macos-arm64.zip
+            dist/release/TruthLens-macos-intel.zip
+            dist/release/TruthLens-linux.zip
+            dist/release/TruthLens-windows.zip
+          fail_on_unmatched_files: true

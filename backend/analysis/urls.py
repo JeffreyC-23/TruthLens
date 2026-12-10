@@ -10,6 +10,7 @@ from .conversation_views import (
     ConversationListCreateView,
 )
 from .guest_views import GuestQuotaView, GuestSessionView
+from .settings_views import SettingsKeysView, SettingsStatusView
 from .views import AnalyzeView, AnalyzeImageView, AnalyzeUrlView, AnalyzeVideoView
 
 urlpatterns = [
@@ -17,6 +18,8 @@ urlpatterns = [
     path('analyze-url/', AnalyzeUrlView.as_view(), name='analyze-url'),
     path('analyze-image/', AnalyzeImageView.as_view(), name='analyze-image'),
     path('analyze-video/', AnalyzeVideoView.as_view(), name='analyze-video'),
+    path('settings/status/', SettingsStatusView.as_view(), name='settings-status'),
+    path('settings/keys/', SettingsKeysView.as_view(), name='settings-keys'),
     path('guest/session/', GuestSessionView.as_view(), name='guest-session'),
     path('guest/quota/', GuestQuotaView.as_view(), name='guest-quota'),
     path('admin/me/', AdminMeView.as_view(), name='admin-me'),

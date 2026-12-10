@@ -1,29 +1,31 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { useAppConfig } from './AppConfigContext'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
+  const { desktop, desktopUserId, loading: configLoading } = useAppConfig()
   const [session, setSession] = useState(null)
-  const [loading, setLoading] = useState(() => Boolean(supabase))
+  const [sessionLoading, setSessionLoading] = useState(() => Boolean(supabase) && !desktop)
   const [authError, setAuthError] = useState(null)
   const [loginOpen, setLoginOpen] = useState(false)
 
   useEffect(() => {
-    if (!supabase) return undefined
+    if (desktop || !supabase) return undefined
 
     let mounted = true
     supabase.auth.getSession().then(({ data, error }) => {
       if (!mounted) return
       if (error) setAuthError(error.message)
       setSession(data?.session ?? null)
-      setLoading(false)
+      setSessionLoading(false)
     })
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, next) => {
       setSession(next)
-      setLoading(false)
+      setSessionLoading(false)
       if (next?.user) setLoginOpen(false)
     })
 
@@ -31,10 +33,14 @@ export function AuthProvider({ children }) {
       mounted = false
       subscription?.unsubscribe()
     }
-  }, [])
+  }, [desktop])
 
   const signInWithProvider = useCallback(async (provider) => {
     setAuthError(null)
+    if (desktop) {
+      setAuthError('This local copy of TruthLens does not use cloud sign-in. Your history stays on this computer.')
+      return
+    }
     if (!supabase) {
       setAuthError('Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.')
       return
@@ -44,28 +50,52 @@ export function AuthProvider({ children }) {
       options: { redirectTo: window.location.origin },
     })
     if (error) setAuthError(error.message)
-  }, [])
+  }, [desktop])
 
   const signOut = useCallback(async () => {
     setAuthError(null)
-    if (!supabase) return
+    if (!supabase || desktop) return
     await supabase.auth.signOut()
-  }, [])
+  }, [desktop])
+
+  const localUser = useMemo(() => {
+    if (!desktop || !desktopUserId) return null
+    return {
+      id: desktopUserId,
+      email: 'local@truthlens',
+      user_metadata: { full_name: 'Local user' },
+    }
+  }, [desktop, desktopUserId])
+
+  const loading = configLoading || (!desktop && Boolean(supabase) && sessionLoading)
 
   const value = useMemo(() => ({
-    user: session?.user ?? null,
-    session,
+    user: desktop ? localUser : (session?.user ?? null),
+    session: desktop ? null : session,
     loading,
     authError,
     setAuthError,
-    configured: Boolean(supabase),
+    configured: desktop ? true : Boolean(supabase),
+    desktop,
     signInWithGoogle: () => signInWithProvider('google'),
     signInWithGitHub: () => signInWithProvider('github'),
     signOut,
     loginOpen,
-    openLogin: () => setLoginOpen(true),
+    openLogin: () => {
+      if (desktop) return
+      setLoginOpen(true)
+    },
     closeLogin: () => setLoginOpen(false),
-  }), [session, loading, authError, signInWithProvider, signOut, loginOpen])
+  }), [
+    desktop,
+    localUser,
+    session,
+    loading,
+    authError,
+    signInWithProvider,
+    signOut,
+    loginOpen,
+  ])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

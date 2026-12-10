@@ -13,7 +13,8 @@ from dotenv import load_dotenv
 # The dev reloader keeps the environment from the first startup, so a later
 # .env edit would otherwise stay invisible until the process is killed.
 # Local runs let the file win. Production keeps variables set by the host.
-_env_overrides = os.environ.get('DJANGO_SETTINGS_MODULE', '').endswith('.local')
+_settings_module = os.environ.get('DJANGO_SETTINGS_MODULE', '')
+_env_overrides = _settings_module.endswith('.local') or _settings_module.endswith('.desktop')
 load_dotenv(override=_env_overrides)
 
 # BASE_DIR resolves to the backend/ folder.
@@ -112,6 +113,11 @@ USE_I18N = True    # Enables Django's translation framework
 USE_TZ = True      # Store datetimes as UTC in the database
 
 STATIC_URL = '/static/'
+
+# Packaged desktop release overrides these in settings/desktop.py.
+DESKTOP_MODE = False
+SERVE_FRONTEND = False
+DESKTOP_USER_ID = ''
 
 # Default primary key type for auto-generated model IDs.
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

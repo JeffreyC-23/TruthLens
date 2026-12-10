@@ -9,7 +9,9 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .authentication import SupabaseJWTAuthentication
+from django.conf import settings
+
+from .authentication import LocalDesktopAuthentication, SupabaseJWTAuthentication
 from .models import AnalysisResult, Conversation, Message
 from .permissions import IsSupabaseAuthenticated
 from .serializers import (
@@ -22,6 +24,12 @@ from .services.titles import descriptive_title
 from .throttles import AnalysisAnonRateThrottle, AnalysisUserRateThrottle
 
 logger = logging.getLogger(__name__)
+
+HISTORY_AUTH_CLASSES = (
+    [LocalDesktopAuthentication, SupabaseJWTAuthentication]
+    if getattr(settings, 'DESKTOP_MODE', False)
+    else [SupabaseJWTAuthentication]
+)
 
 
 def _user_id(request) -> UUID:
@@ -92,7 +100,7 @@ def _default_title(data: dict) -> str:
 
 
 class ConversationListCreateView(APIView):
-    authentication_classes = [SupabaseJWTAuthentication]
+    authentication_classes = HISTORY_AUTH_CLASSES
     permission_classes = [IsSupabaseAuthenticated]
 
     def get(self, request):
@@ -152,7 +160,7 @@ class ConversationListCreateView(APIView):
 
 
 class ConversationDetailView(APIView):
-    authentication_classes = [SupabaseJWTAuthentication]
+    authentication_classes = HISTORY_AUTH_CLASSES
     permission_classes = [IsSupabaseAuthenticated]
 
     def get(self, request, pk):
@@ -185,7 +193,7 @@ class ConversationDetailView(APIView):
 
 
 class ConversationFollowupView(APIView):
-    authentication_classes = [SupabaseJWTAuthentication]
+    authentication_classes = HISTORY_AUTH_CLASSES
     permission_classes = [IsSupabaseAuthenticated]
     throttle_classes = [AnalysisUserRateThrottle, AnalysisAnonRateThrottle]
 

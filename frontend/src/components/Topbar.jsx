@@ -38,20 +38,20 @@ function initials(user) {
 }
 
 export default function Topbar({ dark, onToggleTheme, onSignIn }) {
-  const { user, signOut } = useAuth()
+  const { user, signOut, desktop } = useAuth()
   const label = user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email || ''
   const [adminUserId, setAdminUserId] = useState(null)
-  const isAdmin = Boolean(user?.id && adminUserId === user.id)
+  const isAdmin = Boolean(!desktop && user?.id && adminUserId === user.id)
 
   useEffect(() => {
-    if (!user?.id) return undefined
+    if (desktop || !user?.id) return undefined
     const uid = user.id
     let cancelled = false
     fetchAdminMe()
       .then(() => { if (!cancelled) setAdminUserId(uid) })
       .catch(() => { if (!cancelled) setAdminUserId(null) })
     return () => { cancelled = true }
-  }, [user])
+  }, [user, desktop])
 
   return (
     <header className="topbar" role="banner">
@@ -63,6 +63,7 @@ export default function Topbar({ dark, onToggleTheme, onSignIn }) {
       </Link>
 
       <div className="navbar-links">
+        <Link to="/settings" className="nav-text-link">Settings</Link>
         {isAdmin && (
           <Link to="/admin/usage" className="nav-text-link">Usage</Link>
         )}
@@ -75,7 +76,12 @@ export default function Topbar({ dark, onToggleTheme, onSignIn }) {
           {dark ? <IconSun /> : <IconMoon />}
         </button>
 
-        {user ? (
+        {desktop ? (
+          <span className="user-chip local-chip" title="History stays on this computer">
+            <span className="user-avatar" aria-hidden="true">L</span>
+            <span className="user-name">Local</span>
+          </span>
+        ) : user ? (
           <div className="user-chip">
             <span className="user-avatar" aria-hidden="true">{initials(user)}</span>
             <span className="user-name">{label}</span>

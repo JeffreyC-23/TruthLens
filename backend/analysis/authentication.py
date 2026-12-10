@@ -125,3 +125,28 @@ class SupabaseJWTAuthentication(BaseAuthentication):
 
     def authenticate_header(self, request):
         return 'Bearer'
+
+
+class LocalDesktopAuthentication(BaseAuthentication):
+    """
+    Desktop release mode: treat every local request as the stable DESKTOP_USER_ID
+    so conversation history works without Supabase.
+    """
+
+    def authenticate(self, request):
+        if not getattr(settings, 'DESKTOP_MODE', False):
+            return None
+        user_id = (getattr(settings, 'DESKTOP_USER_ID', '') or '').strip()
+        if not user_id:
+            return None
+        return (
+            SupabaseUser(
+                user_id,
+                'local@truthlens',
+                {'app_metadata': {}, 'desktop': True},
+            ),
+            'desktop',
+        )
+
+    def authenticate_header(self, request):
+        return 'Desktop'
