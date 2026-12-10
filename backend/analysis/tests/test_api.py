@@ -1,9 +1,11 @@
 from unittest.mock import patch
+from uuid import uuid4
 
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
+from analysis.authentication import SupabaseUser
 from analysis.services.guest_token import mint_guest_token
 
 
@@ -61,3 +63,39 @@ class ConversationApiTests(TestCase):
     def test_conversations_require_authorization(self):
         response = self.client.get('/api/conversations/')
         self.assertEqual(response.status_code, 401)
+
+    def test_preview_paths_round_trip(self):
+        user = SupabaseUser(str(uuid4()), 'member@example.com', {'app_metadata': {}})
+        self.client.force_authenticate(user=user)
+        response = self.client.post(
+            '/api/conversations/',
+            {
+                'input_type': 'video',
+                'content': 'The hearing notes were read aloud.',
+                'image_path': 'local/frameone.jpg',
+                'preview_paths': ['local/frameone.jpg', 'local/frametwo.jpg'],
+                'consensus': {'label': 'Reliable', 'stress_score': 10},
+                'individual': [],
+            },
+            format='json',
+        )
+        self.assertEqual(response.status_code, 201)
+        saved = next(row for row in response.data['messages'] if row['role'] == 'user')
+        self.assertEqual(saved['preview_paths'], ['local/frameone.jpg', 'local/frametwo.jpg'])
+        self.assertEqual(saved['image_path'], 'local/frameone.jpg')
+
+    def test_preview_paths_reject_a_parent_path(self):
+        user = SupabaseUser(str(uuid4()), 'member@example.com', {'app_metadata': {}})
+        self.client.force_authenticate(user=user)
+        response = self.client.post(
+            '/api/conversations/',
+            {
+                'input_type': 'image',
+                'content': 'photo.png',
+                'preview_paths': ['../secret.png'],
+                'consensus': {'label': 'Reliable'},
+                'individual': [],
+            },
+            format='json',
+        )
+        self.assertEqual(response.status_code, 400)

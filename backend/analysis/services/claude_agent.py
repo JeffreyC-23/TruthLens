@@ -85,6 +85,7 @@ IMAGE_PROMPT = """You are TruthLens. Analyze this image (screenshot, meme, or gr
 2. Look for UI inconsistencies that suggest a faked screenshot (e.g., mismatched fonts in social media posts).
 3. Identify claims made in text within the image that lack a verifiable source.
 4. Evaluate if the visual context is likely being used to mislead or provoke an emotional response.
+5. A viral ranking that prints a precise percentage for a named institution, cites no dataset, or uses the wrong metric (for example, calling non-completion a dropout rate) is high-risk. Score it about 80-95 and label it Likely False. A story that is only missing a footnote stays in the 31-70 band.
 
 Return ONLY the standardized JSON object defined in the system prompt. Use the 0-100 stress_score guide: 0-30 credible, 31-70 mixed, 71-100 high-risk/faked."""
 
@@ -128,10 +129,16 @@ FRAME_PROMPT = """These images are time-ordered frames sampled from a single vid
 Return ONLY the standardized JSON object defined in the system prompt. Use the 0-100 stress_score guide: 0-30 credible, 31-70 mixed, 71-100 high-risk/faked."""
 
 
+VIDEO_CONTEXT_RULES = """- When the input names a publisher and a title, that publisher is the source of the narration. Do not treat the clip as anonymous, and do not apply the rule that an unnamed source must score above 70.
+- Names in the title override a conflicting proper name in the transcript.
+- A resemblance to an older photograph is not a face-swap or a misattributed photo unless you cite a URL that says so.
+- Include a "sources" array of objects with "title", "url", and "publisher". Use an empty array when you have no http or https link. Do not use Likely False for a manipulation claim without one of those links."""
+
 VIDEO_PROMPT = """This text is the spoken transcript of a user-submitted video. The images are time-ordered frames from that same video. Judge both the spoken claims and what is visible on screen.
 1. Weigh the transcript and the frames together. A claim can be misleading in speech, on screen, or because the two disagree.
 2. Check for engagement-bait text overlays and signs of a manipulated visual.
 3. Identify claims that lack a verifiable source.
+""" + VIDEO_CONTEXT_RULES + """
 
 Return ONLY the standardized JSON object defined in the system prompt. Use the 0-100 stress_score guide: 0-30 credible, 31-70 mixed, 71-100 high-risk/faked."""
 
@@ -148,7 +155,7 @@ def analyze_video(text: str, images: list) -> dict:
         model=settings.ANTHROPIC_MODEL,
         max_tokens=1024,
         temperature=0.2,
-        system=SYSTEM_PROMPT,
+        system=f'{SYSTEM_PROMPT}\n\n{VIDEO_CONTEXT_RULES}',
         messages=[{'role': 'user', 'content': content}],
     )
     text_out = message.content[0].text.strip()

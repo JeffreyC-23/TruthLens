@@ -82,6 +82,7 @@ IMAGE_PROMPT = """You are TruthLens. Conduct an expert credibility review of thi
 - Look for signs of digital manipulation or "shallow fakes" (misattributed quotes in images).
 - Assess the credibility of text embedded in the graphic.
 - Check for "Confirmation Bias" traps designed for viral sharing.
+- A viral ranking that prints a precise percentage for a named institution, cites no dataset, or uses the wrong metric (for example, calling non-completion a dropout rate) is high-risk. Score it about 80-95 and label it Likely False. A story that is only missing a footnote stays in the 31-70 band.
 
 Return ONLY the standardized JSON object. Use the 0-100 stress_score guide: 0-30 credible, 31-70 mixed, 71-100 high-risk misinformation."""
 
@@ -153,10 +154,16 @@ def analyze_frames(images: list) -> dict:
     return result
 
 
+VIDEO_CONTEXT_RULES = """- When the input names a publisher and a title, that publisher is the source of the narration. Do not treat the clip as anonymous, and do not apply the rule that an unnamed source must score above 70.
+- Names in the title override a conflicting proper name in the transcript.
+- A resemblance to an older photograph is not a face-swap or a misattributed photo unless you cite a URL that says so.
+- Include a "sources" array of objects with "title", "url", and "publisher". Use an empty array when you have no http or https link. Do not use Likely False for a manipulation claim without one of those links."""
+
 VIDEO_PROMPT = """This text is the spoken transcript of a user-submitted video. The images are time-ordered frames from that same video. Judge both the spoken claims and what is visible on screen.
 - Weigh the transcript and the frames together. A claim can be misleading in speech, on screen, or because the two disagree.
 - Identify visual logical fallacies, manipulative graphics, and text overlays.
 - Look for signs of digital manipulation or misattributed quotes.
+""" + VIDEO_CONTEXT_RULES + """
 
 Return ONLY the standardized JSON object. Use the 0-100 stress_score guide: 0-30 credible, 31-70 mixed, 71-100 high-risk misinformation."""
 
@@ -174,7 +181,7 @@ def analyze_video(text: str, images: list) -> dict:
         model=settings.OPENAI_MODEL,
         response_format={"type": "json_object"},
         messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": f'{SYSTEM_PROMPT}\n\n{VIDEO_CONTEXT_RULES}'},
             {"role": "user", "content": content},
         ],
         temperature=0.2,

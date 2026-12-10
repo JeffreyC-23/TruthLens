@@ -18,7 +18,13 @@ from analysis.services.url_fetch import assert_public_http_url
 from .captions import captions_to_text, read_embedded_captions
 from .errors import VideoExtractError
 from .frames import probe_duration, sample_frames
-from .ingest import MAX_VIDEO_BYTES, download_video, fetch_remote_captions, remote_duration_sec
+from .ingest import (
+    MAX_VIDEO_BYTES,
+    download_video,
+    fetch_remote_captions,
+    fetch_remote_info,
+    remote_duration_sec,
+)
 from .transcribe import transcribe_video
 
 logger = logging.getLogger(__name__)
@@ -41,6 +47,10 @@ class VideoExtraction:
     source: str
     text: str = ''
     frames: list[bytes] = field(default_factory=list)
+    title: str = ''
+    channel: str = ''
+    description: str = ''
+    page_url: str = ''
 
 
 def require_ffmpeg() -> None:
@@ -82,6 +92,15 @@ def extract_from_upload(uploaded) -> VideoExtraction:
         return extract_media_file(dest)
 
 
+def _stamp(extraction: VideoExtraction, info: dict, page_url: str) -> VideoExtraction:
+    """Attach publisher metadata without changing the extracted text or frames."""
+    extraction.title = (info or {}).get('title') or ''
+    extraction.channel = (info or {}).get('channel') or ''
+    extraction.description = (info or {}).get('description') or ''
+    extraction.page_url = page_url or ''
+    return extraction
+
+
 def _with_frames(source: str, text: str, path: Path) -> VideoExtraction:
     """Pair usable text with frames when ffmpeg can read the file."""
     frames = sample_frames(path)
@@ -96,6 +115,7 @@ def extract_from_url(url: str) -> VideoExtraction:
     if not ok:
         raise VideoExtractError(error or 'This URL is not allowed.')
 
+    info = fetch_remote_info(normalized)
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         subs_dir = root / 'subs'
@@ -104,19 +124,35 @@ def extract_from_url(url: str) -> VideoExtraction:
         if len(text) >= MIN_TEXT_LEN:
             duration = remote_duration_sec(normalized)
             if duration is not None and duration > MAX_DURATION_SEC:
-                return VideoExtraction(kind='text', source='captions', text=text)
+                return _stamp(
+                    VideoExtraction(kind='text', source='captions', text=text),
+                    info,
+                    normalized,
+                )
             try:
                 require_ffmpeg()
                 video_path = download_video(normalized, root / 'download')
             except VideoExtractError:
-                return VideoExtraction(kind='text', source='captions', text=text)
-            return _with_frames('captions', text, video_path)
+                return _stamp(
+                    VideoExtraction(kind='text', source='captions', text=text),
+                    info,
+                    normalized,
+                )
+            return _stamp(_with_frames('captions', text, video_path), info, normalized)
         require_ffmpeg()
         video_path = download_video(normalized, root / 'download')
-        return extract_media_file(video_path, prior_text=text)
+        return _stamp(
+            extract_media_file(
+                video_path,
+                prior_text=text,
+                initial_prompt=info.get('title') or '',
+            ),
+            info,
+            normalized,
+        )
 
 
-def extract_media_file(path: Path, prior_text: str = '') -> VideoExtraction:
+def extract_media_file(path: Path, prior_text: str = '', initial_prompt: str = '') -> VideoExtraction:
     """Read captions, then transcribe, and sample frames whenever text exists."""
     require_ffmpeg()
     embedded = captions_to_text(read_embedded_captions(path))
@@ -131,7 +167,7 @@ def extract_media_file(path: Path, prior_text: str = '') -> VideoExtraction:
         raise VideoExtractError('This video is longer than 3 minutes.')
 
     try:
-        transcript = (transcribe_video(path) or '').strip()
+        transcript = (transcribe_video(path, initial_prompt=initial_prompt) or '').strip()
     except Exception:
         logger.exception('Local transcription failed; continuing with sampled frames')
         transcript = ''

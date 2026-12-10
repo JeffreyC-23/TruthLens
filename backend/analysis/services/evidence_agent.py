@@ -188,6 +188,7 @@ def build_evidence_result(checks: list[dict], risky_phrases: list[str] | None = 
     verdicts = [check.get('verdict') or 'unverified' for check in checks]
     stress, confidence, label = score_claims(verdicts)
     contradicted = sum(verdict == 'contradicted' for verdict in verdicts)
+    supported = sum(verdict == 'supported' for verdict in verdicts)
     if contradicted == 0 and phrases:
         stress = min(70, stress + min(10, 3 * len(phrases)))
         if stress <= 30:
@@ -207,6 +208,7 @@ def build_evidence_result(checks: list[dict], risky_phrases: list[str] | None = 
         'risky_phrases': phrases[:8],
         'recommendation': _recommendation(checks),
         'sources': _flatten_sources(checks),
+        'counts_toward_score': (supported + contradicted) > 0,
     }
 
 
@@ -298,14 +300,37 @@ def _search_fact_checks(claim: str) -> list[dict]:
     return sources
 
 
+_PROPER_NAME = re.compile(r'\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+){2,}\b')
+
+
+def _wikipedia_query(claim: str) -> str:
+    """Search the named subject when the claim has one, not the whole sentence."""
+    names = _PROPER_NAME.findall(claim or '')
+    if names:
+        return max(names, key=len)
+    return (claim or '')[:200]
+
+
+def _title_matches_subject(title: str, subject: str) -> bool:
+    """A page counts only when its title is about the claim's named subject."""
+    if not subject:
+        return True
+    if subject.lower() in (title or '').lower():
+        return True
+    shared = _significant_words(subject) & _significant_words(title)
+    return len(shared) >= min(2, len(_significant_words(subject)))
+
+
 def _search_wikipedia(claim: str) -> list[dict]:
+    subject = _wikipedia_query(claim)
+    named = bool(_PROPER_NAME.findall(claim or ''))
     try:
         payload = _get_json(
             WIKIPEDIA_URL,
             {
                 'action': 'query',
                 'list': 'search',
-                'srsearch': claim[:200],
+                'srsearch': subject[:200],
                 'format': 'json',
                 'srlimit': 2,
                 'utf8': 1,
@@ -320,7 +345,9 @@ def _search_wikipedia(claim: str) -> list[dict]:
     for hit in (payload.get('query') or {}).get('search') or []:
         title = (hit.get('title') or '').strip()
         snippet = _TAG.sub(' ', hit.get('snippet') or '')
-        if not title or not _related(claim, f'{title} {snippet}'):
+        if not title or (named and not _title_matches_subject(title, subject)):
+            continue
+        if not _related(claim, f'{title} {snippet}'):
             continue
         extract = _wikipedia_extract(title)
         reference = f'{title} {snippet} {extract}'
@@ -533,7 +560,7 @@ def _recommendation(checks: list[dict]) -> str:
         )
     return (
         'Look up the specific claims with a fact-checking organization. '
-        'This free check did not find a matching review.'
+        'No matching published review was found.'
     )
 
 

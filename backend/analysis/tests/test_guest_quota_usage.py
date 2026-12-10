@@ -66,7 +66,7 @@ class GuestQuotaUsageTests(TestCase):
         self.assertEqual(response.status_code, 401)
 
     @patch('analysis.views.run_analysis')
-    def test_guest_two_ok_third_limited(self, mock_run):
+    def test_guest_checks_stay_on_the_models(self, mock_run):
         mock_run.return_value = MOCK_RESULT
         headers, guest_id = self._guest_headers()
         payload = {'text': 'A' * 50}
@@ -81,7 +81,7 @@ class GuestQuotaUsageTests(TestCase):
         self.assertNotIn('usage', r1.data)
         self.assertTrue(mock_run.call_args_list[0].kwargs['commercial'])
         self.assertTrue(mock_run.call_args_list[1].kwargs['commercial'])
-        self.assertFalse(mock_run.call_args_list[2].kwargs['commercial'])
+        self.assertTrue(mock_run.call_args_list[2].kwargs['commercial'])
 
         self.assertEqual(
             UsageEvent.objects.filter(
@@ -89,15 +89,7 @@ class GuestQuotaUsageTests(TestCase):
                 status=UsageEvent.STATUS_SUCCESS,
                 tier=UsageEvent.TIER_FULL,
             ).count(),
-            2,
-        )
-        self.assertEqual(
-            UsageEvent.objects.filter(
-                guest_id=guest_id,
-                status=UsageEvent.STATUS_SUCCESS,
-                tier=UsageEvent.TIER_FREE,
-            ).count(),
-            1,
+            3,
         )
         self.assertEqual(mock_run.call_count, 3)
 

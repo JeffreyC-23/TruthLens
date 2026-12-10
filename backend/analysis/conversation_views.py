@@ -72,6 +72,7 @@ def _message_payload(message: Message) -> dict:
         'input_type': message.input_type,
         'input_url': message.input_url,
         'image_path': message.image_path,
+        'preview_paths': message.preview_paths or [],
         'created_at': message.created_at.isoformat(),
         'analysis': analysis,
     }
@@ -140,6 +141,7 @@ class ConversationListCreateView(APIView):
                 input_type=data['input_type'],
                 input_url=data.get('input_url') or '',
                 image_path=data.get('image_path') or '',
+                preview_paths=data.get('preview_paths') or [],
             )
             assistant_msg = Message.objects.create(
                 conversation=conversation,

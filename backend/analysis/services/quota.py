@@ -137,22 +137,18 @@ def _hold_for(actor: Actor, *, status: str | None = None) -> AccountHold | None:
 
 
 def request_tier(actor: Actor) -> str:
-    """Guests fall back to the Evidence agent after today's full checks, or when no commercial key is set.
+    """Use the fact checker only when no model key is configured.
 
-    Signed-in users stay on the full path until their own daily limit.
+    A person who added their own keys stays on the model path. There is no
+    daily switch to the fact checker.
     """
-    if actor.is_authenticated:
+    if actor.is_authenticated or vision_available():
         return UsageEvent.TIER_FULL
-    if not vision_available():
-        return UsageEvent.TIER_FREE
-    used = count_today_for_guest(actor.guest_id) if actor.guest_id else 0
-    if used >= int(settings.GUEST_DAILY_ANALYZE_LIMIT):
-        return UsageEvent.TIER_FREE
-    return UsageEvent.TIER_FULL
+    return UsageEvent.TIER_FREE
 
 
 def guest_media_limited(actor: Actor) -> bool:
-    """Photo and video need a full check. Guests who used today's two stay on text and links."""
+    """Photo and video need a model key. A guest without one stays on text and links."""
     return (
         not actor.is_authenticated
         and vision_available()
@@ -179,7 +175,7 @@ def pause_subject(*, user_id: UUID | None = None, guest_id: UUID | None = None, 
 
 
 def resume_subject(*, user_id: UUID | None = None, guest_id: UUID | None = None) -> None:
-    """Clear a pause. The row stays active so this burst window does not immediately pause them again."""
+    """Clear a pause an admin set."""
     lookup = {'user_id': user_id} if user_id else {'guest_id': guest_id}
     AccountHold.objects.filter(**lookup).update(
         status=AccountHold.STATUS_ACTIVE,
@@ -188,35 +184,10 @@ def resume_subject(*, user_id: UUID | None = None, guest_id: UUID | None = None)
     )
 
 
-def _recent_successes(actor: Actor) -> int:
-    lookup = _subject_lookup(actor)
-    if not lookup:
-        return 0
-    window = int(getattr(settings, 'BURST_WINDOW_SECONDS', 600))
-    since = datetime.now(timezone.utc) - timedelta(seconds=window)
-    active = _hold_for(actor, status=AccountHold.STATUS_ACTIVE)
-    if active and active.released_at and active.released_at > since:
-        since = active.released_at
-    return UsageEvent.objects.filter(
-        status=UsageEvent.STATUS_SUCCESS,
-        created_at__gte=since,
-        **lookup,
-    ).count()
-
-
 def _raise_if_paused(actor: Actor) -> None:
+    """Honor a pause an admin set. Own-key use does not pause itself."""
     if _hold_for(actor, status=AccountHold.STATUS_PAUSED) is not None:
         raise QuotaExceeded(_pause_payload())
-    limit = int(getattr(settings, 'BURST_ANALYZE_LIMIT', 8))
-    if _recent_successes(actor) < limit:
-        return
-    if actor.is_authenticated and actor.user_id:
-        pause_subject(user_id=actor.user_id, automatic=True)
-    elif actor.guest_id:
-        pause_subject(guest_id=actor.guest_id, automatic=True)
-    else:
-        return
-    raise QuotaExceeded(_pause_payload())
 
 
 def _pause_payload() -> dict:
@@ -237,7 +208,7 @@ def quota_snapshot(actor: Actor) -> dict:
     limit = actor.daily_limit
     full_remaining = max(0, limit - used)
     paused = _hold_for(actor, status=AccountHold.STATUS_PAUSED) is not None
-    if (not actor.is_authenticated) and full_remaining <= 0:
+    if (not actor.is_authenticated) and not vision_available():
         mode = 'free_check'
     else:
         mode = 'full'
@@ -261,40 +232,10 @@ class QuotaExceeded(Exception):
 
 
 def enforce_quota(actor: Actor, tier: str = UsageEvent.TIER_FULL) -> dict:
-    """
-    Raise QuotaExceeded if the account is paused or a daily limit is hit.
+    """Raise QuotaExceeded only when an admin or a burst pause is in effect.
 
-    Free checks skip the guest full-check allowance. They still stop for a
-    pause or the shared IP limit. Signed-in users never take the free tier.
+    Daily guest, user, and IP caps are not applied. Users pay their own model
+    providers, so a count of earlier checks does not block the next one.
     """
     _raise_if_paused(actor)
-    snap = quota_snapshot(actor)
-    if tier == UsageEvent.TIER_FULL and snap['used'] >= snap['limit']:
-        raise QuotaExceeded({
-            'error': (
-                'Guest daily limit reached.'
-                if not actor.is_authenticated
-                else 'Daily analysis limit reached.'
-            ),
-            'limit': snap['limit'],
-            'used': snap['used'],
-            'resets_at': snap['resets_at'],
-            'hint': (
-                'Sign in for a higher daily limit.'
-                if not actor.is_authenticated
-                else 'Try again after the daily reset (UTC midnight).'
-            ),
-        })
-
-    ip_used = count_today_for_ip(actor.ip_hash)
-    ip_limit = int(settings.IP_DAILY_ANALYZE_LIMIT)
-    if actor.ip_hash and ip_used >= ip_limit:
-        raise QuotaExceeded({
-            'error': 'IP daily analysis limit reached.',
-            'limit': ip_limit,
-            'used': ip_used,
-            'resets_at': snap['resets_at'],
-            'hint': 'Try again after the daily reset (UTC midnight).',
-        })
-
-    return snap
+    return quota_snapshot(actor)

@@ -55,6 +55,19 @@ class AnalyzeUrlRequestSerializer(serializers.Serializer):
         return v
 
 
+def _clean_preview_paths(paths) -> list[str]:
+    """Keep stored file paths. Reject anything that could leave the media folder."""
+    cleaned = []
+    for path in paths or []:
+        value = str(path or '').strip()
+        if not value:
+            continue
+        if '..' in value or '\\' in value or value.startswith('/') or '://' in value:
+            raise serializers.ValidationError({'preview_paths': 'Invalid media path.'})
+        cleaned.append(value)
+    return cleaned[:4]
+
+
 class CreateConversationSerializer(serializers.Serializer):
     title = serializers.CharField(max_length=200, required=False, allow_blank=True, default='')
     page_title = serializers.CharField(max_length=300, required=False, allow_blank=True, default='')
@@ -62,6 +75,12 @@ class CreateConversationSerializer(serializers.Serializer):
     content = serializers.CharField(required=False, allow_blank=True, default='', max_length=50000)
     input_url = serializers.CharField(required=False, allow_blank=True, default='', max_length=2048)
     image_path = serializers.CharField(required=False, allow_blank=True, default='', max_length=512)
+    preview_paths = serializers.ListField(
+        child=serializers.CharField(max_length=512),
+        required=False,
+        default=list,
+        max_length=4,
+    )
     consensus = serializers.JSONField()
     individual = serializers.JSONField()
 
@@ -83,6 +102,7 @@ class CreateConversationSerializer(serializers.Serializer):
         attrs['input_url'] = input_url
         attrs['image_path'] = (attrs.get('image_path') or '').strip()
         attrs['page_title'] = (attrs.get('page_title') or '').strip()
+        attrs['preview_paths'] = _clean_preview_paths(attrs.get('preview_paths'))
         return attrs
 
 

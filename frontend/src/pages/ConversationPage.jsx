@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import ResultCard from '../components/ResultCard'
+import AnalyzedMedia from '../components/AnalyzedMedia'
 import SkeletonResults from '../components/SkeletonResults'
-import { getConversation, postFollowup } from '../services/api'
+import { getConversation, localMediaUrl, postFollowup } from '../services/api'
 import { getSignedImageUrl } from '../services/storage'
 import { useConversations } from '../context/HistoryContext'
 
@@ -16,7 +17,20 @@ function IconAlertCircle() {
   )
 }
 
-function UserInputCard({ message, imageUrl }) {
+function mediaPaths(message) {
+  const listed = Array.isArray(message?.preview_paths) ? message.preview_paths : []
+  const paths = listed.filter(Boolean)
+  if (message?.image_path && !paths.includes(message.image_path)) paths.unshift(message.image_path)
+  return paths
+}
+
+function mediaSrc(path, signedUrls) {
+  if (!path) return ''
+  if (String(path).startsWith('local/')) return localMediaUrl(path)
+  return signedUrls[path] || ''
+}
+
+function UserInputCard({ message }) {
   const type = message.input_type
   return (
     <article className="thread-user-card">
@@ -27,9 +41,6 @@ function UserInputCard({ message, imageUrl }) {
         <a className="thread-url" href={message.input_url} target="_blank" rel="noreferrer">
           {message.input_url}
         </a>
-      )}
-      {(type === 'image' || type === 'video') && imageUrl && (
-        <img src={imageUrl} alt={type === 'video' ? 'Sampled video frame' : 'Analyzed image'} className="analyzed-photo-img" />
       )}
       {message.content && type !== 'followup' && (
         <p className="thread-user-text">{message.content}</p>
@@ -75,7 +86,9 @@ export default function ConversationPage() {
 
   useEffect(() => {
     if (!thread?.messages) return
-    const paths = thread.messages.map((m) => m.image_path).filter(Boolean)
+    const paths = thread.messages
+      .flatMap((message) => mediaPaths(message))
+      .filter((path) => path && !path.startsWith('local/'))
     let cancelled = false
     Promise.all(paths.map(async (path) => [path, await getSignedImageUrl(path)]))
       .then((pairs) => {
@@ -156,22 +169,30 @@ export default function ConversationPage() {
           <h1>{thread.title}</h1>
         </header>
 
-        {thread.messages.map((message) => {
+        {thread.messages.map((message, index) => {
           if (message.role === 'user') {
             return (
               <UserInputCard
                 key={message.id}
                 message={message}
-                imageUrl={message.image_path ? imageUrls[message.image_path] : null}
               />
             )
           }
           if (message.kind === 'analysis' && message.analysis) {
+            const earlierAnalysis = thread.messages.slice(0, index).some(
+              (row) => row.kind === 'analysis' && row.analysis,
+            )
+            const source = thread.messages.slice(0, index).reverse().find((row) => row.role === 'user')
+            const urls = mediaPaths(source).map((path) => mediaSrc(path, imageUrls)).filter(Boolean)
             return (
-              <ResultCard
-                key={message.id}
-                result={{ individual: message.analysis.individual, consensus: message.analysis.consensus }}
-              />
+              <Fragment key={message.id}>
+                {!earlierAnalysis && (
+                  <AnalyzedMedia kind={source?.input_type === 'video' ? 'video' : 'image'} urls={urls} />
+                )}
+                <ResultCard
+                  result={{ individual: message.analysis.individual, consensus: message.analysis.consensus }}
+                />
+              </Fragment>
             )
           }
           return (

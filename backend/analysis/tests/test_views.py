@@ -144,7 +144,7 @@ class AnalyzeVideoViewTest(TestCase):
         _throttle_patch.stop()
         super().tearDownClass()
 
-    @patch('analysis.views.run_analysis', return_value=MOCK_VERDICT)
+    @patch('analysis.views.run_analysis_video_text', return_value=MOCK_VERDICT)
     @patch('analysis.views.extract_from_url')
     def test_text_routes_to_run_analysis(self, mock_extract, mock_run):
         transcript = 'The council voted on the budget after the hearing. ' * 2
@@ -204,6 +204,33 @@ class AnalyzeVideoViewTest(TestCase):
         self.assertTrue(called_text.startswith('Transcript of a user-submitted video:'))
         self.assertIn(transcript, called_text)
         self.assertEqual(len(called_images), 2)
+
+    @patch('analysis.views.run_analysis_video', return_value=MOCK_VERDICT)
+    @patch('analysis.views.extract_from_url')
+    def test_named_publisher_leads_the_transcript(self, mock_extract, mock_run):
+        transcript = 'The council voted on the budget after the hearing. ' * 2
+        mock_extract.return_value = VideoExtraction(
+            kind='both',
+            source='captions+frames',
+            text=transcript,
+            frames=[b'\xff\xd8one'],
+            title='Jensen Huang notes',
+            channel='CNN',
+            page_url='https://www.youtube.com/shorts/example',
+            description='A Reuters photo.',
+        )
+        resp = self.client.post(
+            self.url,
+            {'url': 'https://www.youtube.com/shorts/example'},
+            **_guest_auth(),
+        )
+        self.assertEqual(resp.status_code, 200)
+        called_text = mock_run.call_args[0][0]
+        self.assertIn('Publisher: CNN', called_text)
+        self.assertIn('Title: Jensen Huang notes', called_text)
+        self.assertIn('URL: https://www.youtube.com/shorts/example', called_text)
+        self.assertIn(transcript, called_text)
+        self.assertLess(called_text.index('Publisher: CNN'), called_text.index('Transcript:'))
 
     @patch('analysis.views.MAX_VIDEO_BYTES', 4)
     def test_oversized_upload_returns_400(self):

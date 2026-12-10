@@ -47,6 +47,26 @@ export default function SkeletonResults() {
         <SkeletonAgentCard />
       </div>
 
+      <div className="consensus-divider"><span>Free Checker</span></div>
+
+      <div className="result-card free-checker skeleton-card">
+        <SkeletonBlock width="40%" height="18px" style={{ borderRadius: '6px' }} />
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', flex: 1 }}>
+            <SkeletonBlock width="100px" height="28px" style={{ borderRadius: '9999px' }} />
+            <SkeletonBlock width="80px" height="11px" />
+          </div>
+          <div style={{
+            width: 72, height: 72, borderRadius: '50%',
+            background: 'var(--border)',
+            animation: 'pulse-skeleton 1.6s ease infinite',
+            flexShrink: 0
+          }} />
+        </div>
+        <SkeletonBlock height="13px" />
+        <SkeletonBlock width="85%" height="13px" />
+      </div>
+
       <div className="consensus-divider"><span>Combined Verdict</span></div>
 
       <div className="result-card skeleton-card">

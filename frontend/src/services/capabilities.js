@@ -1,9 +1,9 @@
 // Shared rule for when Photo and Video can be offered.
 // A missing quota has not loaded yet, so the controls stay available until the server answers.
 
-export const VISION_UNAVAILABLE_MESSAGE = 'Photo and video checks need a vision model. This free check covers pasted text and links.'
+export const VISION_UNAVAILABLE_MESSAGE = 'Photo and video checks need a vision model. Pasted text and links can still be checked against published fact-checks and Wikipedia.'
 
-export const FREE_CHECK_MESSAGE = "You have used today's 2 full checks. Text and links still use the free checker."
+export const FREE_CHECK_MESSAGE = 'Text and links use published fact-checks and Wikipedia until you add an API key.'
 
 export const PAUSED_MESSAGE = 'Analysis is paused because of continuous use. An admin can resume it.'
 

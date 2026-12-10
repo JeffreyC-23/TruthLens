@@ -67,6 +67,8 @@ class Message(models.Model):
     input_type = models.CharField(max_length=16, choices=INPUT_CHOICES, null=True, blank=True)
     input_url = models.CharField(max_length=2048, blank=True, default='')
     image_path = models.CharField(max_length=512, blank=True, default='')
+    # File paths for the analyzed photo, or each sampled video frame. Not the bytes.
+    preview_paths = models.JSONField(blank=True, default=list)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

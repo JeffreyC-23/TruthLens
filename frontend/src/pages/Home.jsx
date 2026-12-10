@@ -7,8 +7,9 @@ import PhotoUpload from '../components/PhotoUpload'
 import UrlInput from '../components/UrlInput'
 import VideoInput from '../components/VideoInput'
 import ResultCard from '../components/ResultCard'
+import AnalyzedMedia from '../components/AnalyzedMedia'
 import SkeletonResults from '../components/SkeletonResults'
-import { analyzeArticle, analyzeImage, analyzeUrl, analyzeVideo, fetchGuestQuota, saveConversation } from '../services/api'
+import { analyzeArticle, analyzeImage, analyzeUrl, analyzeVideo, fetchGuestQuota, saveConversation, uploadLocalAnalysisImage } from '../services/api'
 import { checkerNotice, mediaInputsEnabled } from '../services/capabilities'
 import { makeTitle, stashPending } from '../services/pendingSave'
 import { uploadAnalysisImage } from '../services/storage'
@@ -170,7 +171,7 @@ export default function Home() {
     }
   }, [visionEnabled, mode, analyzedImageUrl])
 
-  async function persistResult(payload, file) {
+  async function persistResult(payload, files) {
     const pending = {
       ...payload,
       page_title: payload.page_title || payload.result?.page_title || '',
@@ -179,6 +180,7 @@ export default function Home() {
         page_title: payload.page_title || payload.result?.page_title || '',
       }),
     }
+    const mediaFiles = (Array.isArray(files) ? files : []).filter(Boolean)
     if (!user) {
       stashPending(pending)
       setLastPayload(pending)
@@ -187,15 +189,17 @@ export default function Home() {
     }
     setSaveState('saving')
     try {
-      // Desktop / no Supabase: skip cloud image upload so history still saves to SQLite.
-      const canUpload = Boolean(supabase) && !desktop
-      if (
-        canUpload
-        && (payload.input_type === 'image' || payload.input_type === 'video')
-        && file
-        && user.id
-      ) {
-        pending.image_path = await uploadAnalysisImage(user.id, file)
+      const isMedia = (payload.input_type === 'image' || payload.input_type === 'video') && mediaFiles.length > 0
+      if (isMedia && (desktop || (supabase && user.id))) {
+        const paths = []
+        for (const mediaFile of mediaFiles) {
+          const stored = desktop
+            ? await uploadLocalAnalysisImage(mediaFile)
+            : await uploadAnalysisImage(user.id, mediaFile)
+          if (stored) paths.push(stored)
+        }
+        pending.preview_paths = paths
+        pending.image_path = paths[0] || ''
       }
       const convo = await saveConversation(pending)
       await refresh()
@@ -230,7 +234,7 @@ export default function Home() {
       setResult(data)
       await persistResult(
         { input_type: 'image', content: file.name || 'Uploaded image', input_url: '', image_path: '', result: data },
-        file,
+        [file],
       )
     } catch (err) {
       setError(analyzeErrorMessage(err))
@@ -250,18 +254,18 @@ export default function Home() {
       const content = transcript || 'Sampled frames'
       const result = { ...data, preview_frames: frames }
       delete result.preview_frame
-      let frameFile = null
-      if (frames[0]) {
+      const frameFiles = []
+      frames.forEach((frame, index) => {
         try {
-          frameFile = fileFromBase64(frames[0], 'video-frame.jpg', 'image/jpeg')
+          frameFiles.push(fileFromBase64(frame, `video-frame-${index + 1}.jpg`, 'image/jpeg'))
         } catch {
-          frameFile = null
+          // Skip a frame that is not valid base64. The rest can still be saved.
         }
-      }
+      })
       setResult(result)
       await persistResult(
         { input_type: 'video', content, input_url: pageUrl || '', image_path: '', result },
-        frameFile,
+        frameFiles,
       )
     } catch (err) {
       setError(analyzeErrorMessage(err))
@@ -319,21 +323,6 @@ export default function Home() {
             ? 'Paste text, drop a link, upload an image, or send a video. TruthLens returns an explainable verdict with a stress score, suspicious claims, and sources.'
             : 'Paste text or drop a link. TruthLens returns an explainable verdict with a stress score, suspicious claims, and sources.'}
         </p>
-
-        {quota && (
-          <p className="quota-hint" role="status">
-            {quota.identity === 'guest'
-              ? `Full checks today: ${quota.full_remaining ?? quota.remaining} of ${quota.limit} remaining`
-              : `Analyses today: ${quota.remaining} of ${quota.limit} remaining`}
-            {!user && quota.remaining === 0 && quota.mode !== 'free_check' && !quota.paused && (
-              <>
-                {' — '}
-                <button type="button" className="linkish" onClick={openLogin}>Sign in</button>
-                {' for a higher limit.'}
-              </>
-            )}
-          </p>
-        )}
 
         <div className="hero-stats" aria-label="Key facts">
           <span className="hero-stat">
@@ -454,10 +443,7 @@ export default function Home() {
         )}
 
         {result && !error && mode === 'photo' && analyzedImageUrl && (
-          <div className="analyzed-photo-wrap">
-            <span className="analyzed-photo-label">Analyzed image</span>
-            <img src={analyzedImageUrl} alt="The image submitted for analysis" className="analyzed-photo-img" />
-          </div>
+          <AnalyzedMedia kind="image" urls={[analyzedImageUrl]} />
         )}
 
         {result && !error && result.video_source && (

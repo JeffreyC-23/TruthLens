@@ -11,7 +11,7 @@ _COMMERCIAL_KEY_SETTINGS = (
 
 VISION_UNAVAILABLE_MESSAGE = (
     'Photo and video checks need a vision model. '
-    'This free check covers pasted text and links.'
+    'Pasted text and links can still be checked against published fact-checks and Wikipedia.'
 )
 
 

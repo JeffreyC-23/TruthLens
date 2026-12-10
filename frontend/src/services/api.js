@@ -126,6 +126,21 @@ export async function getConversation(id) {
   return data
 }
 
+export function localMediaUrl(imagePath) {
+  const name = String(imagePath || '').replace(/^local\//, '')
+  const base = (import.meta.env.VITE_API_URL || 'http://localhost:8000/api').replace(/\/$/, '')
+  return `${base}/media/${name}/`
+}
+
+export async function uploadLocalAnalysisImage(file) {
+  const form = new FormData()
+  form.append('image', file)
+  const { data } = await api.post('/media/', form, {
+    headers: { 'Content-Type': null },
+  })
+  return data.image_path || ''
+}
+
 export async function saveConversation({
   title,
   page_title,
@@ -133,6 +148,7 @@ export async function saveConversation({
   content,
   input_url,
   image_path,
+  preview_paths,
   result,
 }) {
   const { data } = await api.post('/conversations/', {
@@ -142,6 +158,7 @@ export async function saveConversation({
     content: content || '',
     input_url: input_url || '',
     image_path: image_path || '',
+    preview_paths: Array.isArray(preview_paths) ? preview_paths : [],
     consensus: result?.consensus || {},
     individual: result?.individual || [],
   })

@@ -19,6 +19,11 @@ def _agent_result(agent, stress_score, label, confidence=70, extra_claims=None, 
 class AggregateTests(SimpleTestCase):
     def test_single_result_is_wrapped_without_relabeling(self):
         result = _agent_result('gpt', 90, 'Likely False')
+        result['sources'] = [{
+            'title': 'Check',
+            'url': 'https://example.com/check',
+            'publisher': 'Desk',
+        }]
         aggregated = _aggregate([result])
         self.assertEqual(aggregated['individual'], [result])
         self.assertEqual(aggregated['consensus']['stress_score'], 90)
@@ -46,10 +51,15 @@ class AggregateTests(SimpleTestCase):
         self.assertEqual(aggregated['consensus']['label'], 'Potentially Misleading')
 
     def test_high_average_is_likely_false(self):
-        aggregated = _aggregate([
-            _agent_result('gpt', 80, 'Likely False'),
-            _agent_result('claude', 90, 'Likely False'),
-        ])
+        gpt = _agent_result('gpt', 80, 'Likely False')
+        claude = _agent_result('claude', 90, 'Likely False')
+        for row in (gpt, claude):
+            row['sources'] = [{
+                'title': 'Check',
+                'url': 'https://example.com/check',
+                'publisher': 'Desk',
+            }]
+        aggregated = _aggregate([gpt, claude])
         self.assertEqual(aggregated['consensus']['stress_score'], 85)
         self.assertEqual(aggregated['consensus']['label'], 'Likely False')
         self.assertEqual(aggregated['consensus']['recommendation'], 'claude recommendation')

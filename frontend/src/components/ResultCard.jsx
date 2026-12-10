@@ -1,5 +1,5 @@
 // components/ResultCard.jsx — Displays analysis results from all AI agents.
-// Shows each agent's independent result in its own card, then a merged consensus below.
+// Model cards sit in one row. Free Checker is its own full-width section, then consensus.
 // Receives one prop: result — the full API response with { individual, consensus }.
 
 import { useEffect, useState } from 'react'
@@ -21,7 +21,7 @@ const AGENT_META = {
   gpt:      { label: 'GPT-4o',           color: '#10a37f' },
   gemini:   { label: 'Gemini 3.8 Flash', color: '#4285f4' },
   claude:   { label: 'Claude Haiku 4.5', color: '#cc785c' },
-  evidence: { label: 'Evidence',         color: '#0f766e' },
+  evidence: { label: 'Free Checker',     color: '#0f766e' },
 }
 
 const VERDICT_LABELS = {
@@ -151,9 +151,7 @@ function AgentCard({ data }) {
       {/* Agent header — colored bar + name makes it instantly clear which AI this is */}
       <div className="agent-header">
         <span className="agent-name" style={{ color: meta.color }}>{meta.label}</span>
-        <span className="agent-tag">
-          {data.agent === 'evidence' ? 'Published sources' : 'Independent Analysis'}
-        </span>
+        <span className="agent-tag">Independent Analysis</span>
       </div>
 
       <div className="agent-body">
@@ -179,18 +177,47 @@ function AgentCard({ data }) {
   )
 }
 
-// The merged consensus section — shown below the individual agent cards.
-function ConsensusCard({ consensus, freeCheckOnly }) {
+// Published fact-checks and Wikipedia, full width, separate from the model row.
+function FreeCheckerCard({ data }) {
+  return (
+    <div className="result-card free-checker">
+      <div className="consensus-header">
+        <span className="consensus-title">Free Checker</span>
+        <span className="consensus-sub">Published fact-checks and Wikipedia</span>
+      </div>
+
+      <div className="result-top">
+        <div>
+          <LabelBadge label={data.label} />
+          {data.confidence != null && (
+            <p className="confidence-text">Confidence: {data.confidence}%</p>
+          )}
+        </div>
+        <StressScore score={data.stress_score} />
+      </div>
+
+      {data.explanation && (
+        <div className="result-section">
+          <h3>Why this verdict?</h3>
+          <p>{data.explanation}</p>
+        </div>
+      )}
+
+      <SourceList sources={data.sources} />
+    </div>
+  )
+}
+
+// The merged consensus section — shown below Free Checker when model agents ran.
+function ConsensusCard({ consensus }) {
   const { label, stress_score, confidence, explanation, suspicious_claims, risky_phrases, recommendation, sources } = consensus
 
   return (
     <div className="result-card">
       {/* Consensus header */}
       <div className="consensus-header">
-        <span className="consensus-title">{freeCheckOnly ? 'Free check verdict' : 'Consensus Verdict'}</span>
-        <span className="consensus-sub">
-          {freeCheckOnly ? 'Published fact-checks and references' : 'Aggregated from all agents'}
-        </span>
+        <span className="consensus-title">Consensus Verdict</span>
+        <span className="consensus-sub">Aggregated from all agents</span>
       </div>
 
       <div className="result-top">
@@ -242,43 +269,44 @@ function ConsensusCard({ consensus, freeCheckOnly }) {
   )
 }
 
-// Root export — renders individual agent cards first, then the consensus card.
+// Root export — model cards, then Free Checker, then consensus when models ran.
 export default function ResultCard({ result }) {
   const individual = Array.isArray(result?.individual) ? result.individual : []
   const consensus = result?.consensus || {}
-  const freeCheckOnly = Boolean(
-    result?.free_check_only
-    || consensus.free_check_only
-    || (individual.length > 0 && individual.every((row) => row?.agent === 'evidence'))
-  )
+  const freeCheck = individual.find((row) => row?.agent === 'evidence')
+  const modelRows = individual.filter((row) => row?.agent && row.agent !== 'evidence')
+  const hasModels = modelRows.length > 0
 
   return (
     <div className="results-wrapper">
-
-      {freeCheckOnly && (
-        <div className="free-check-banner" role="status">
-          Free check only. This verdict uses published fact-checks and Wikipedia.
-          It does not use GPT, Gemini, or Claude.
-        </div>
+      {hasModels && (
+        <>
+          <div className="section-label">Independent analysis</div>
+          <div className="agent-cards-row">
+            {modelRows.map((agentResult, i) => (
+              <AgentCard key={agentResult.agent || i} data={agentResult} />
+            ))}
+          </div>
+        </>
       )}
 
-      {/* Section label */}
-      <div className="section-label">{freeCheckOnly ? 'Free check' : 'Independent analysis'}</div>
+      {freeCheck && (
+        <>
+          <div className="consensus-divider">
+            <span>Free Checker</span>
+          </div>
+          <FreeCheckerCard data={freeCheck} />
+        </>
+      )}
 
-      {/* One card per agent */}
-      <div className="agent-cards-row">
-        {individual.map((agentResult, i) => (
-          <AgentCard key={i} data={agentResult} />
-        ))}
-      </div>
-
-      {/* Divider */}
-      <div className="consensus-divider">
-        <span>Combined Verdict</span>
-      </div>
-
-      {/* Merged consensus */}
-      <ConsensusCard consensus={consensus} freeCheckOnly={freeCheckOnly} />
+      {hasModels && (
+        <>
+          <div className="consensus-divider">
+            <span>Combined Verdict</span>
+          </div>
+          <ConsensusCard consensus={consensus} />
+        </>
+      )}
     </div>
   )
 }

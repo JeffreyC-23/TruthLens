@@ -58,16 +58,19 @@ def _ignore_unsupported_av_options() -> None:
     av.open = open_compat
 
 
-def transcribe_video(path: Path) -> str:
+def transcribe_video(path: Path, initial_prompt: str = '') -> str:
+    """Transcribe speech. A title in initial_prompt keeps proper names intact."""
     _ignore_unsupported_av_options()
     model = get_model()
+    prompt = _SPACE_RE.sub(' ', (initial_prompt or '').strip())
+    kwargs = {'initial_prompt': prompt[:400]} if prompt else {}
     try:
-        segments, _info = model.transcribe(str(path), vad_filter=True)
+        segments, _info = model.transcribe(str(path), vad_filter=True, **kwargs)
         parts = _collect(segments)
     except RuntimeError as exc:
         # Python 3.14 has no onnxruntime build. VAD is optional; transcription still runs.
         if 'onnxruntime' not in str(exc).lower():
             raise
-        segments, _info = model.transcribe(str(path), vad_filter=False)
+        segments, _info = model.transcribe(str(path), vad_filter=False, **kwargs)
         parts = _collect(segments)
     return _SPACE_RE.sub(' ', ' '.join(parts)).strip()

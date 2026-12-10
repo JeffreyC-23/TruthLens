@@ -16,6 +16,7 @@ from .conversation_views import (
 )
 from .guest_views import GuestQuotaView, GuestSessionView
 from .settings_views import SettingsKeysView, SettingsSpendView, SettingsStatusView
+from .media_views import LocalMediaUploadView, local_media_file
 from .views import AnalyzeView, AnalyzeImageView, AnalyzeUrlView, AnalyzeVideoView
 
 urlpatterns = [
@@ -23,6 +24,8 @@ urlpatterns = [
     path('analyze-url/', AnalyzeUrlView.as_view(), name='analyze-url'),
     path('analyze-image/', AnalyzeImageView.as_view(), name='analyze-image'),
     path('analyze-video/', AnalyzeVideoView.as_view(), name='analyze-video'),
+    path('media/', LocalMediaUploadView.as_view(), name='local-media-upload'),
+    path('media/<str:filename>/', local_media_file, name='local-media-file'),
     path('settings/status/', SettingsStatusView.as_view(), name='settings-status'),
     path('settings/keys/', SettingsKeysView.as_view(), name='settings-keys'),
     path('settings/spend/', SettingsSpendView.as_view(), name='settings-spend'),

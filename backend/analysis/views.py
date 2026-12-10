@@ -14,7 +14,13 @@ from .throttles import AnalysisAnonRateThrottle
 
 from .serializers import AnalyzeRequestSerializer, AnalyzeUrlRequestSerializer
 from .services.capabilities import VISION_UNAVAILABLE_MESSAGE, vision_available
-from .services.orchestrator import run_analysis, run_analysis_frames, run_analysis_image, run_analysis_video
+from .services.orchestrator import (
+    run_analysis,
+    run_analysis_frames,
+    run_analysis_image,
+    run_analysis_video,
+    run_analysis_video_text,
+)
 from .services.url_fetch import fetch_page_text
 from .services.quota import (
     QuotaExceeded,
@@ -228,6 +234,30 @@ def _video_content_type(uploaded) -> str:
     return raw.split(';', 1)[0].strip().lower()
 
 
+def _video_analysis_text(extraction) -> str:
+    """Put the publisher and title in front of the transcript when a URL provided them."""
+    lines = []
+    channel = (getattr(extraction, 'channel', '') or '').strip()
+    title = (getattr(extraction, 'title', '') or '').strip()
+    page_url = (getattr(extraction, 'page_url', '') or '').strip()
+    description = (getattr(extraction, 'description', '') or '').strip()
+    if channel:
+        lines.append(f'Publisher: {channel}')
+    if title:
+        lines.append(f'Title: {title}')
+    if page_url:
+        lines.append(f'URL: {page_url}')
+    if description:
+        lines.append(f'Description: {description}')
+    body = (extraction.text or '')[:50000]
+    if lines:
+        header = '\n'.join(lines)
+        if body:
+            return f'{header}\n\nTranscript:\n{body}'
+        return header
+    return f'Transcript of a user-submitted video:\n\n{body}'
+
+
 def _video_public_result(result: dict, extraction) -> dict:
     """Attach the transcript and frame previews without changing the verdict shape."""
     public = dict(result)
@@ -325,22 +355,15 @@ class AnalyzeVideoView(APIView):
             (base64.b64encode(frame).decode('ascii'), 'image/jpeg')
             for frame in extraction.frames
         ]
+        analysis_text = _video_analysis_text(extraction)
         if extraction.kind == 'both':
-            analysis_text = f'Transcript of a user-submitted video:\n\n{text}'
-
             def runner(_commercial):
                 return _video_public_result(run_analysis_video(analysis_text, images), extraction)
 
             input_chars = len(text)
         elif extraction.kind == 'text':
-            analysis_text = f'Transcript of a user-submitted video:\n\n{text}'
-
             def runner(_commercial):
-                # Video stays on the commercial models. The Evidence agent is text and URL only.
-                return _video_public_result(
-                    run_analysis(analysis_text, include_evidence=False),
-                    extraction,
-                )
+                return _video_public_result(run_analysis_video_text(analysis_text), extraction)
 
             input_chars = len(text)
         else:

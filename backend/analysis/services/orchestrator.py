@@ -59,12 +59,14 @@ def run_analysis(text: str, include_evidence: bool = True, commercial: bool = Tr
     Runs every configured text agent in parallel. Commercial agents are
     included only when their API key is set and commercial is true. A guest
     who has used today's full checks passes commercial=False so only the
-    Evidence agent runs. Video transcripts pass include_evidence=False.
+    Evidence agent runs. A caption-only video uses run_analysis_video_text.
     """
     if os.environ.get("TRUTHLENS_MOCK_MODE") == "1":
         return _mock_verdict()
 
     results = _run_parallel(text, _configured_text_agents(include_evidence, commercial=commercial))
+    if not results:
+        raise RuntimeError('All analysis agents failed. Cannot produce a result.')
     return _mark_free_check(_aggregate(results))
 
 
@@ -121,8 +123,11 @@ def run_analysis_image(image_b64: str, mime_type: str) -> dict:
     if os.environ.get("TRUTHLENS_MOCK_MODE") == "1":
         return _mock_verdict()
 
-    results = _run_parallel_image(image_b64, mime_type)
-    return _aggregate(results)
+    results = _with_claim_evidence(_run_parallel_image(image_b64, mime_type))
+    if not results:
+        raise RuntimeError('All analysis agents failed. Cannot produce a result.')
+    # Keep the fact-check card even when nothing matched. It does not vote.
+    return _aggregate(results, cap_unsourced=False)
 
 
 def run_analysis_frames(images: list) -> dict:
@@ -130,15 +135,103 @@ def run_analysis_frames(images: list) -> dict:
     Entry point for video frames.
 
     `images` is a list of (base64, mime_type) pairs. Each agent receives every
-    frame in a single vision call.
+    frame in a single vision call. Claims from those agents are looked up the
+    same way as a photo. The fact-check card does not vote.
     """
     if os.environ.get("TRUTHLENS_MOCK_MODE") == "1":
         return _mock_verdict()
     if not images:
         raise RuntimeError('No frames to analyze.')
 
-    results = _run_parallel_frames(images)
+    results = _with_claim_evidence(_run_parallel_frames(images))
+    if not results:
+        raise RuntimeError('All analysis agents failed. Cannot produce a result.')
     return _aggregate(results)
+
+
+def _no_checkable_claims() -> dict:
+    """A visible Free Checker card when the models found nothing to look up."""
+    return {
+        'agent': 'evidence',
+        'label': 'Potentially Misleading',
+        'stress_score': 55,
+        'confidence': 30,
+        'explanation': (
+            'No checkable claims were found, so published fact-checks and '
+            'Wikipedia were not searched.'
+        ),
+        'suspicious_claims': [],
+        'risky_phrases': [],
+        'recommendation': (
+            'Look up the specific claims with a fact-checking organization. '
+            'No matching published review was found.'
+        ),
+        'sources': [],
+        'counts_toward_score': False,
+    }
+
+
+def _with_claim_evidence(results: list) -> list:
+    """Attach a fact-check row built from model claims.
+
+    An empty claim list still gets a card. A lookup failure leaves the model
+    verdict intact and does not invent a card.
+    """
+    text = _claim_text(results)
+    if not text:
+        return results + [_no_checkable_claims()]
+    return results + _lookup_evidence(text)
+
+
+def run_analysis_video_text(text: str) -> dict:
+    """Score a caption-only video with the commercial text agents plus evidence."""
+    if os.environ.get("TRUTHLENS_MOCK_MODE") == "1":
+        return _mock_verdict()
+
+    results = _run_parallel(text, _configured_text_agents(include_evidence=False, commercial=True))
+    results.extend(_video_evidence(text))
+    if not results:
+        raise RuntimeError('All analysis agents failed. Cannot produce a result.')
+    return _mark_free_check(_aggregate(results))
+
+
+def _lookup_evidence(text: str) -> list:
+    """Look up claims. A lookup failure leaves the model verdict intact."""
+    import logging
+    if not (text or '').strip():
+        return []
+    try:
+        return [evidence_analyze(text)]
+    except Exception as exc:
+        logging.getLogger(__name__).warning('Evidence agent failed: %s', exc)
+        return []
+
+
+def _video_evidence(text: str) -> list:
+    """Look up the transcript. A lookup failure leaves the commercial verdict intact."""
+    return _lookup_evidence(text)
+
+
+def _claim_text(results: list) -> str:
+    """Turn vision suspicious claims into lines the fact checker can look up."""
+    claims = []
+    seen = set()
+    for row in results:
+        if row.get('agent') == 'evidence':
+            continue
+        for claim in row.get('suspicious_claims') or []:
+            text = ' '.join(str(claim).split())
+            key = text.lower()
+            if len(text) < 12 or key in seen:
+                continue
+            seen.add(key)
+            if len(text) > 320:
+                text = text[:319].rstrip()
+            if text[-1] not in '.!?':
+                text += '.'
+            claims.append(text[:320])
+    claims.sort()
+    return '\n'.join(claims[:5])
 
 
 def run_analysis_video(text: str, images: list) -> dict:
@@ -146,6 +239,8 @@ def run_analysis_video(text: str, images: list) -> dict:
     Entry point when a video has both a transcript and sampled frames.
 
     Each agent receives the transcript and every frame in one call.
+    Evidence runs on the transcript and stays visible even when nothing matched.
+    It does not vote when a model result is present.
     """
     if os.environ.get("TRUTHLENS_MOCK_MODE") == "1":
         return _mock_verdict()
@@ -153,25 +248,29 @@ def run_analysis_video(text: str, images: list) -> dict:
         raise RuntimeError('Video analysis needs both a transcript and frames.')
 
     results = _run_parallel_video(text, images)
+    if not results:
+        raise RuntimeError('All analysis agents failed. Cannot produce a result.')
     return _aggregate(results)
 
 
 def _run_parallel_video(text: str, images: list) -> list:
-    """Run every video agent concurrently."""
+    """Run every video agent, and the evidence lookup, concurrently."""
     agents = _video_agents()
     results = []
     import logging
-    with ThreadPoolExecutor(max_workers=len(agents)) as pool:
+    logger = logging.getLogger(__name__)
+    with ThreadPoolExecutor(max_workers=len(agents) + 1) as pool:
         futures = {
             pool.submit(agent, text, images): getattr(agent, '__name__', 'unknown')
             for agent in agents
         }
+        futures[pool.submit(evidence_analyze, text)] = 'evidence'
         for future in as_completed(futures):
             agent_name = futures[future]
             try:
                 results.append(future.result())
             except Exception as e:
-                logging.getLogger(__name__).warning('Agent %s failed: %s', agent_name, e)
+                logger.warning('Agent %s failed: %s', agent_name, e)
     if not results:
         raise RuntimeError('All analysis agents failed. Cannot produce a result.')
     return results
@@ -284,27 +383,62 @@ def _extract_usage(results: list) -> dict:
     }
 
 
-def _aggregate(results: list) -> dict:
+def _stress_value(row: dict) -> float:
+    try:
+        return float(row.get('stress_score') or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _has_http_source(row: dict) -> bool:
+    for source in row.get('sources') or []:
+        if not isinstance(source, dict):
+            continue
+        url = str(source.get('url') or '').strip()
+        if url.startswith(('http://', 'https://')):
+            return True
+    return False
+
+
+def _cap_unsourced_high_scores(results: list) -> list:
+    """An unsourced score above 70 cannot set Likely False."""
+    capped = []
+    for row in results:
+        if _stress_value(row) > 70 and not _has_http_source(row):
+            row['stress_score'] = 70
+            if row.get('label') == 'Likely False':
+                row['label'] = 'Potentially Misleading'
+        capped.append(row)
+    return capped
+
+
+def _aggregate(results: list, *, cap_unsourced: bool = True) -> dict:
     """
     Merge results from multiple agents into a single final verdict.
 
+    The fact-check card stays in `individual` and does not vote. Stress,
+    confidence, label, claims, and the recommendation come from GPT, Gemini,
+    and Claude. With no model result, the fact check is the whole verdict.
+
     Strategy:
-    - stress_score / confidence: averaged across all agents
+    - stress_score / confidence: averaged across the model agents
     - label: derived from the averaged stress_score (keeps it consistent with the number)
     - suspicious_claims / risky_phrases: combined, deduplicated, capped at original limits
-    - explanation: prefixed with which agents ran, then joined
-    - recommendation: taken from the agent with the highest stress_score (most concerned)
-    - agents: list of which agents contributed
+    - explanation: prefixed with which model agents ran, then joined
+    - recommendation: taken from the model with the highest stress_score
     """
     extracted = _extract_usage(results)
-    results = extracted['individual']
+    rows = extracted['individual']
+    if cap_unsourced:
+        rows = _cap_unsourced_high_scores(rows)
     usage = extracted['usage']
+    scoring = [row for row in rows if row.get('agent') != 'evidence'] or rows
 
     # If only one agent returned a result, wrap it in the same shape for consistency.
-    if len(results) == 1:
-        r = results[0]
+    if len(scoring) == 1:
+        r = scoring[0]
         return {
-            'individual': results,
+            'individual': rows,
             'consensus': {
                 'label': r.get('label'),
                 'stress_score': r.get('stress_score'),
@@ -313,10 +447,12 @@ def _aggregate(results: list) -> dict:
                 'suspicious_claims': r.get('suspicious_claims', []),
                 'risky_phrases': r.get('risky_phrases', []),
                 'recommendation': r.get('recommendation'),
-                'sources': _collect_sources(results),
+                'sources': _collect_sources(scoring),
             },
             'usage': usage,
         }
+
+    results = scoring
 
     # Average the numeric scores across all agents.
     avg_stress = round(sum(r.get('stress_score', 50) for r in results) / len(results))
@@ -355,8 +491,8 @@ def _aggregate(results: list) -> dict:
 
     return {
         # individual: each agent's raw result, shown as separate cards in the UI.
-        'individual': results,
-        # consensus: the merged verdict combining all agents.
+        'individual': rows,
+        # consensus: the merged verdict from the model agents only.
         'consensus': {
             'label': label,
             'stress_score': avg_stress,

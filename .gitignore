@@ -170,5 +170,8 @@ redesign_preview_codex.html
 # Accidental pip output redirects (e.g. `pip install foo > 2.31.0`)
 backend/[0-9]*.*
 
+# Photos saved by the desktop app
+backend/analysis-images/
+
 # Git worktrees
 .worktrees/

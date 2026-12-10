@@ -12,7 +12,14 @@ from analysis.services.evidence_agent import (
     find_risky_phrases,
     score_claims,
 )
-from analysis.services.orchestrator import _aggregate, run_analysis, run_analysis_image
+from analysis.services.orchestrator import (
+    _aggregate,
+    run_analysis,
+    run_analysis_frames,
+    run_analysis_image,
+    run_analysis_video,
+    run_analysis_video_text,
+)
 
 
 ARTICLE = 'On March 3, 2024, the CDC said hospitalizations fell by 20 percent.'
@@ -167,6 +174,7 @@ class RatingAndScoreTests(SimpleTestCase):
         )
         self.assertEqual(result['stress_score'], 58)
         self.assertEqual(result['label'], 'Potentially Misleading')
+        self.assertFalse(result['counts_toward_score'])
         self.assertEqual(result['agent'], 'evidence')
         self.assertIn('did not match a published fact-check', result['explanation'])
         self.assertIn('no matching fact-check', result['suspicious_claims'][0])
@@ -184,6 +192,7 @@ class RatingAndScoreTests(SimpleTestCase):
             }],
         }])
         self.assertEqual(result['label'], 'Likely False')
+        self.assertTrue(result['counts_toward_score'])
         self.assertIn('PolitiFact', result['suspicious_claims'][0])
         self.assertEqual(result['sources'][0]['url'], 'https://www.politifact.com/factchecks/example/')
         self.assertEqual(result['recommendation'], 'Read the linked fact-checks before sharing this article.')
@@ -284,7 +293,10 @@ class EvidenceOrchestratorTests(SimpleTestCase):
         gpt.return_value = _agent('gpt', 20)
         gemini.return_value = _agent('gemini', 30)
         claude.return_value = _agent('claude', 40)
-        evidence.return_value = _evidence_result()
+        hit = _evidence_result()
+        hit['counts_toward_score'] = True
+        hit['stress_score'] = 95
+        evidence.return_value = hit
         result = run_analysis(ARTICLE)
         gpt.assert_called_once()
         gemini.assert_called_once()
@@ -292,8 +304,12 @@ class EvidenceOrchestratorTests(SimpleTestCase):
         evidence.assert_called_once()
         self.assertFalse(result['free_check_only'])
         self.assertEqual(len(result['individual']), 4)
+        self.assertIn('evidence', [row['agent'] for row in result['individual']])
+        self.assertEqual(result['consensus']['stress_score'], 30)
+        self.assertEqual(result['consensus']['sources'], [])
+        evidence_card = next(row for row in result['individual'] if row['agent'] == 'evidence')
         self.assertEqual(
-            result['consensus']['sources'][0]['url'],
+            evidence_card['sources'][0]['url'],
             'https://en.wikipedia.org/wiki/Hospitalization',
         )
 
@@ -316,19 +332,148 @@ class EvidenceOrchestratorTests(SimpleTestCase):
     @patch('analysis.services.orchestrator.claude_analyze_image', return_value=_agent('claude', 40))
     @patch('analysis.services.orchestrator.gemini_analyze_image', return_value=_agent('gemini', 30))
     @patch('analysis.services.orchestrator.gpt_analyze_image', return_value=_agent('gpt', 20))
-    def test_image_analysis_does_not_call_evidence(self, gpt, gemini, claude, evidence):
-        run_analysis_image('abc', 'image/png')
-        evidence.assert_not_called()
+    def test_image_analysis_checks_extracted_claims(self, gpt, gemini, claude, evidence):
+        gpt.return_value = _agent('gpt', 82)
+        gpt.return_value['suspicious_claims'] = [
+            'San Jose State University has a 56.9 percent dropout rate within four years.'
+        ]
+        gemini.return_value = _agent('gemini', 88)
+        claude.return_value = _agent('claude', 84)
+        hit = _evidence_result()
+        hit['counts_toward_score'] = True
+        hit['stress_score'] = 15
+        evidence.return_value = hit
+        result = run_analysis_image('abc', 'image/png')
+        evidence.assert_called_once()
+        looked_up = evidence.call_args.args[0]
+        self.assertIn('56.9 percent dropout rate', looked_up)
+        self.assertIn('evidence', [row['agent'] for row in result['individual']])
+        self.assertEqual(result['consensus']['stress_score'], round((82 + 88 + 84) / 3))
+        self.assertEqual(result['consensus']['label'], 'Likely False')
         gpt.assert_called_once()
         gemini.assert_called_once()
         claude.assert_called_once()
 
+    @patch.dict(os.environ, {'TRUTHLENS_MOCK_MODE': '0'})
+    @patch('analysis.services.orchestrator.evidence_analyze')
+    @patch('analysis.services.orchestrator.claude_analyze_image', return_value=_agent('claude', 84))
+    @patch('analysis.services.orchestrator.gemini_analyze_image', return_value=_agent('gemini', 88))
+    @patch('analysis.services.orchestrator.gpt_analyze_image', return_value=_agent('gpt', 82))
+    def test_image_keeps_a_fact_check_miss_beside_the_models(self, gpt, gemini, claude, evidence):
+        for agent, name in ((gpt, 'gpt'), (gemini, 'gemini'), (claude, 'claude')):
+            agent.return_value['suspicious_claims'] = [
+                'San Jose State University has a 56.9 percent dropout rate within four years.'
+            ]
+            agent.return_value['agent'] = name
+        miss = _evidence_result()
+        miss['sources'] = [{
+            'title': 'San Jose State University',
+            'url': 'https://en.wikipedia.org/wiki/San_Jose_State_University',
+            'publisher': 'Wikipedia',
+            'verdict': 'unverified',
+        }]
+        evidence.return_value = miss
+        result = run_analysis_image('abc', 'image/png')
+        self.assertIn('evidence', [row['agent'] for row in result['individual']])
+        self.assertEqual(result['consensus']['stress_score'], round((82 + 88 + 84) / 3))
+        self.assertEqual(result['consensus']['sources'], [])
+        card = next(row for row in result['individual'] if row['agent'] == 'evidence')
+        self.assertEqual(card['sources'][0]['publisher'], 'Wikipedia')
+
+    @patch.dict(os.environ, {'TRUTHLENS_MOCK_MODE': '0'})
+    @patch('analysis.services.orchestrator.evidence_analyze')
+    @patch('analysis.services.orchestrator.claude_analyze_image', return_value=_agent('claude', 40))
+    @patch('analysis.services.orchestrator.gemini_analyze_image', return_value=_agent('gemini', 30))
+    @patch('analysis.services.orchestrator.gpt_analyze_image', return_value=_agent('gpt', 20))
+    def test_image_with_no_checkable_claims_still_shows_free_check(self, gpt, gemini, claude, evidence):
+        for agent in (gpt, gemini, claude):
+            agent.return_value['suspicious_claims'] = ['short']
+        result = run_analysis_image('abc', 'image/png')
+        evidence.assert_not_called()
+        gpt.assert_called_once()
+        gemini.assert_called_once()
+        claude.assert_called_once()
+        card = next(row for row in result['individual'] if row['agent'] == 'evidence')
+        self.assertIn('No checkable claims', card['explanation'])
+        self.assertFalse(card['counts_toward_score'])
+        self.assertEqual(result['consensus']['stress_score'], round((20 + 30 + 40) / 3))
+
     def test_aggregate_drops_non_http_sources(self):
-        evidence = _evidence_result()
-        evidence['sources'] = evidence['sources'] + [
+        gpt = _agent('gpt', 20)
+        gpt['sources'] = [
             {'title': 'bad', 'url': 'javascript:alert(1)', 'publisher': 'nope'},
-            {'title': 'Hospitalization', 'url': 'https://en.wikipedia.org/wiki/Hospitalization'},
+            {'title': 'Desk', 'url': 'https://example.com/check', 'publisher': 'Desk'},
         ]
-        aggregated = _aggregate([_agent('gpt', 20), evidence])
-        self.assertEqual(len(aggregated['consensus']['sources']), 1)
-        self.assertTrue(aggregated['consensus']['sources'][0]['url'].startswith('https://'))
+        evidence = _evidence_result()
+        evidence['counts_toward_score'] = True
+        aggregated = _aggregate([gpt, evidence])
+        self.assertEqual(
+            [source['url'] for source in aggregated['consensus']['sources']],
+            ['https://example.com/check'],
+        )
+
+
+class VideoEvidenceTests(SimpleTestCase):
+    @override_settings(OPENAI_API_KEY='openai', GEMINI_API_KEY='gemini', ANTHROPIC_API_KEY='anthropic')
+    @patch.dict(os.environ, {'TRUTHLENS_MOCK_MODE': '0'})
+    @patch('analysis.services.orchestrator.evidence_analyze')
+    @patch('analysis.services.orchestrator.claude_analyze_video', return_value=_agent('claude', 68))
+    @patch('analysis.services.orchestrator.gemini_analyze_video', return_value=_agent('gemini', 40))
+    @patch('analysis.services.orchestrator.gpt_analyze_video', return_value=_agent('gpt', 65))
+    def test_video_keeps_a_miss_without_changing_the_score(self, gpt, gemini, claude, evidence):
+        evidence.return_value = _evidence_result()
+        frames = [('abc', 'image/jpeg')]
+        model_score = round((65 + 40 + 68) / 3)
+        missed = run_analysis_video('The hearing notes were read aloud. ' * 3, frames)
+        evidence.assert_called_once()
+        self.assertIn('evidence', [row['agent'] for row in missed['individual']])
+        self.assertEqual(missed['consensus']['stress_score'], model_score)
+
+        hit = _evidence_result()
+        hit['counts_toward_score'] = True
+        hit['stress_score'] = 15
+        hit['label'] = 'Reliable'
+        evidence.return_value = hit
+        found = run_analysis_video('The hearing notes were read aloud. ' * 3, frames)
+        self.assertIn('evidence', [row['agent'] for row in found['individual']])
+        self.assertEqual(found['consensus']['stress_score'], model_score)
+        gpt.assert_called()
+        gemini.assert_called()
+        claude.assert_called()
+
+    @override_settings(OPENAI_API_KEY='openai', GEMINI_API_KEY='gemini', ANTHROPIC_API_KEY='anthropic')
+    @patch.dict(os.environ, {'TRUTHLENS_MOCK_MODE': '0'})
+    @patch('analysis.services.orchestrator.evidence_analyze')
+    @patch('analysis.services.orchestrator.claude_analyze', return_value=_agent('claude', 30))
+    @patch('analysis.services.orchestrator.gemini_analyze', return_value=_agent('gemini', 30))
+    @patch('analysis.services.orchestrator.gpt_analyze', return_value=_agent('gpt', 20))
+    def test_caption_only_video_keeps_a_miss_out_of_the_score(self, gpt, gemini, claude, evidence):
+        evidence.return_value = _evidence_result()
+        result = run_analysis_video_text(ARTICLE)
+        evidence.assert_called_once_with(ARTICLE)
+        self.assertIn('evidence', [row['agent'] for row in result['individual']])
+        self.assertEqual(result['consensus']['stress_score'], round((20 + 30 + 30) / 3))
+        gpt.assert_called_once()
+        gemini.assert_called_once()
+        claude.assert_called_once()
+
+    @patch.dict(os.environ, {'TRUTHLENS_MOCK_MODE': '0'})
+    @patch('analysis.services.orchestrator.evidence_analyze')
+    @patch('analysis.services.orchestrator.claude_analyze_frames')
+    @patch('analysis.services.orchestrator.gemini_analyze_frames')
+    @patch('analysis.services.orchestrator.gpt_analyze_frames')
+    def test_frames_keep_the_free_check_out_of_the_score(self, gpt, gemini, claude, evidence):
+        claim = 'San Jose State University has a 56.9 percent dropout rate within four years.'
+        for agent, name, stress in ((gpt, 'gpt', 20), (gemini, 'gemini', 30), (claude, 'claude', 40)):
+            row = _agent(name, stress)
+            row['suspicious_claims'] = [claim]
+            agent.return_value = row
+        hit = _evidence_result()
+        hit['counts_toward_score'] = True
+        hit['stress_score'] = 95
+        evidence.return_value = hit
+        result = run_analysis_frames([('abc', 'image/jpeg')])
+        evidence.assert_called_once()
+        self.assertIn(claim, evidence.call_args.args[0])
+        self.assertIn('evidence', [row['agent'] for row in result['individual']])
+        self.assertEqual(result['consensus']['stress_score'], round((20 + 30 + 40) / 3))

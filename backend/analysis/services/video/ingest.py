@@ -50,6 +50,49 @@ def _best_subtitle_raw(dest: Path) -> str:
     return files[0].read_text(encoding='utf-8', errors='replace')
 
 
+def _clean_meta(value: str, limit: int) -> str:
+    text = ' '.join((value or '').split())
+    if not text or text.upper() == 'NA':
+        return ''
+    return text[:limit]
+
+
+def _parse_remote_info(stdout: str) -> dict:
+    """yt-dlp prints title, channel, uploader, then the description."""
+    lines = (stdout or '').splitlines()
+    title = _clean_meta(lines[0] if lines else '', 300)
+    channel = _clean_meta(lines[1] if len(lines) > 1 else '', 200)
+    uploader = _clean_meta(lines[2] if len(lines) > 2 else '', 200)
+    description = _clean_meta(' '.join(lines[3:]), 500)
+    return {
+        'title': title,
+        'channel': channel or uploader,
+        'description': description,
+    }
+
+
+def fetch_remote_info(url: str) -> dict:
+    """Title, channel, and a short description. A failure returns empty strings."""
+    empty = {'title': '', 'channel': '', 'description': ''}
+    try:
+        proc = _run_yt_dlp(
+            [
+                '--skip-download',
+                '--print', '%(title)s',
+                '--print', '%(channel)s',
+                '--print', '%(uploader)s',
+                '--print', '%(description).500s',
+                url,
+            ],
+            timeout=45,
+        )
+    except VideoExtractError:
+        return empty
+    if proc.returncode != 0:
+        return empty
+    return _parse_remote_info(proc.stdout or '')
+
+
 def remote_duration_sec(url: str) -> float | None:
     """Best-effort duration in seconds. Missing metadata returns None."""
     try:

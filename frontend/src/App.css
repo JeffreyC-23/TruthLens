@@ -1383,16 +1383,6 @@ body.dark .error-msg {
   line-height: 1.65;
 }
 
-.free-check-banner {
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--accent-border);
-  background: var(--accent-light);
-  border-radius: var(--r-lg);
-  font-size: 0.875rem;
-  color: var(--text-secondary);
-  line-height: 1.5;
-}
-
 .source-list {
   padding: 0;
   list-style: none;
@@ -1474,6 +1464,10 @@ body.dark .source-list a {
   right: 0;
   height: 4px;
   background: linear-gradient(90deg, var(--blue-600), var(--blue-400));
+}
+
+.result-card.free-checker::before {
+  background: linear-gradient(90deg, #0f766e, #2dd4bf);
 }
 
 .result-top {
@@ -1717,23 +1711,6 @@ body.dark .result-recommendation svg {
 
 @media (min-width: 1024px) {
   .content-area { max-width: 52rem; }
-}
-
-/* ── Guest quota hint ────────────────────────────────────── */
-.quota-hint {
-  margin: 0.75rem 0 0;
-  font-size: 0.85rem;
-  color: var(--text-muted);
-}
-
-.quota-hint .linkish {
-  background: none;
-  border: none;
-  padding: 0;
-  color: var(--accent);
-  font: inherit;
-  cursor: pointer;
-  text-decoration: underline;
 }
 
 .nav-text-link {
