@@ -8,6 +8,7 @@
   display: flex;
   min-height: 100dvh;
   background: var(--bg);
+  transition: padding-left 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .workspace-main {
@@ -16,6 +17,10 @@
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
+}
+
+.sidebar-is-open {
+  padding-left: 272px;
 }
 
 .sr-only {
@@ -31,23 +36,41 @@
 }
 
 /* ── Sidebar ─────────────────────────────────────────────── */
+.sidebar-edge {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 150;
+  width: 14px;
+  height: 100dvh;
+}
+
 .sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 160;
   width: 272px;
-  flex-shrink: 0;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
   padding: 0.75rem;
   background: var(--bg-subtle);
   border-right: 1px solid var(--border);
-  min-height: 100dvh;
-  max-height: 100dvh;
+  box-shadow: var(--shadow-lg);
   overflow: hidden;
+  transform: translateX(0);
+  visibility: visible;
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
 }
 
 .sidebar-collapsed {
-  width: 64px;
-  align-items: center;
+  transform: translateX(-100%);
+  pointer-events: none;
+  box-shadow: none;
+  visibility: hidden;
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.22s;
 }
 
 .sidebar-top {
@@ -109,10 +132,11 @@
   font-weight: 600;
 }
 
-.sidebar-collapsed .sidebar-new {
-  width: 36px;
-  height: 36px;
-  padding: 0;
+.topbar-leading {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
 }
 
 .sidebar-new svg {
@@ -133,6 +157,7 @@
 
 .sidebar-list {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -437,14 +462,19 @@ body.dark .oauth-github {
 }
 
 @media (max-width: 860px) {
-  .sidebar:not(.sidebar-collapsed) {
-    position: fixed;
-    z-index: 150;
-    height: 100dvh;
-    box-shadow: var(--shadow-lg);
+  .sidebar-is-open {
+    padding-left: 0;
   }
   .user-name {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .sidebar-collapsed,
+  .workspace {
+    transition: none;
   }
 }
 
@@ -735,6 +765,27 @@ body.dark .hero::before {
 .pill:hover {
   color: var(--text-primary);
   background: rgba(0,0,0,0.04);
+}
+
+.pill:disabled,
+.pill[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pill:disabled:hover,
+.pill[aria-disabled='true']:hover {
+  color: var(--text-secondary);
+  background: transparent;
+}
+
+.vision-note {
+  margin-top: 0.75rem;
+  max-width: 36rem;
+  text-align: center;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
 }
 
 body.dark .pill:hover {
@@ -1262,7 +1313,7 @@ body.dark .error-msg {
 /* ── Agent cards row ─────────────────────────────────────── */
 .agent-cards-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 0.875rem;
 }
 
@@ -1330,6 +1381,54 @@ body.dark .error-msg {
   font-size: 0.85rem;
   color: var(--text-secondary);
   line-height: 1.65;
+}
+
+.free-check-banner {
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-light);
+  border-radius: var(--r-lg);
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.source-list {
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.source-list a {
+  color: var(--blue-700);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.45;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+body.dark .source-list a {
+  color: var(--blue-400);
+}
+
+.source-meta,
+.source-claim {
+  display: block;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.source-meta {
+  color: var(--text-secondary);
+  margin-top: 0.15rem;
+}
+
+.source-claim {
+  color: var(--text-secondary);
+  margin-top: 0.1rem;
 }
 
 /* ── Consensus divider ───────────────────────────────────── */
@@ -1764,6 +1863,17 @@ body.dark .result-recommendation svg {
 .admin-table tbody tr:hover,
 .admin-table tbody tr.is-selected {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.hold-btn {
+  font: inherit;
+  font-size: 0.75rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: inherit;
+  cursor: pointer;
 }
 
 .admin-event-list {

@@ -94,6 +94,15 @@ export async function fetchUsageSummary({ from, to } = {}) {
   return data
 }
 
+export async function setAccountHold({ action, user_id, guest_id } = {}) {
+  const { data } = await api.post('/admin/holds/', {
+    action,
+    user_id: user_id || undefined,
+    guest_id: guest_id || undefined,
+  })
+  return data
+}
+
 export async function fetchUsageEvents({ user_id, guest_id, page, from, to } = {}) {
   const { data } = await api.get('/admin/usage/events/', {
     params: {

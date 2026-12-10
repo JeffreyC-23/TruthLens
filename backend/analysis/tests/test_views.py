@@ -56,7 +56,7 @@ class AnalyzeViewTest(TestCase):
         body = resp.json()
         self.assertIn('consensus', body)
         self.assertIn('individual', body)
-        mock_run.assert_called_once_with(VALID_TEXT)
+        mock_run.assert_called_once_with(VALID_TEXT, commercial=True)
 
     def test_short_text_returns_400(self):
         resp = self.client.post(

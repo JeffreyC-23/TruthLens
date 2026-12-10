@@ -42,6 +42,9 @@ MOCK_RESULT = {
     ADMIN_USER_IDS=[],
     THROTTLE_AI_RATE='1000/minute',
     THROTTLE_ANON_RATE='1000/minute',
+    OPENAI_API_KEY='test-openai-key',
+    GEMINI_API_KEY='',
+    ANTHROPIC_API_KEY='',
 )
 class GuestQuotaUsageTests(TestCase):
     def setUp(self):
@@ -74,20 +77,29 @@ class GuestQuotaUsageTests(TestCase):
 
         self.assertEqual(r1.status_code, 200)
         self.assertEqual(r2.status_code, 200)
-        self.assertEqual(r3.status_code, 429)
-        self.assertEqual(r3.data['limit'], 2)
-        self.assertEqual(r3.data['used'], 2)
+        self.assertEqual(r3.status_code, 200)
         self.assertNotIn('usage', r1.data)
+        self.assertTrue(mock_run.call_args_list[0].kwargs['commercial'])
+        self.assertTrue(mock_run.call_args_list[1].kwargs['commercial'])
+        self.assertFalse(mock_run.call_args_list[2].kwargs['commercial'])
 
         self.assertEqual(
-            UsageEvent.objects.filter(guest_id=guest_id, status=UsageEvent.STATUS_SUCCESS).count(),
+            UsageEvent.objects.filter(
+                guest_id=guest_id,
+                status=UsageEvent.STATUS_SUCCESS,
+                tier=UsageEvent.TIER_FULL,
+            ).count(),
             2,
         )
         self.assertEqual(
-            UsageEvent.objects.filter(guest_id=guest_id, status=UsageEvent.STATUS_LIMITED).count(),
+            UsageEvent.objects.filter(
+                guest_id=guest_id,
+                status=UsageEvent.STATUS_SUCCESS,
+                tier=UsageEvent.TIER_FREE,
+            ).count(),
             1,
         )
-        self.assertEqual(mock_run.call_count, 2)
+        self.assertEqual(mock_run.call_count, 3)
 
     def test_invalid_guest_token(self):
         response = self.client.post(
@@ -108,6 +120,9 @@ class GuestQuotaUsageTests(TestCase):
         self.assertEqual(quota.data['used'], 1)
         self.assertEqual(quota.data['limit'], 2)
         self.assertEqual(quota.data['remaining'], 1)
+        self.assertEqual(quota.data['full_remaining'], 1)
+        self.assertEqual(quota.data['mode'], 'full')
+        self.assertIs(quota.data['paused'], False)
 
 
 @override_settings(

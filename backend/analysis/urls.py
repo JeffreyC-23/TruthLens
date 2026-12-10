@@ -3,7 +3,12 @@
 #   POST /api/analyze/ → AnalyzeView
 
 from django.urls import path
-from .admin_views import AdminMeView, AdminUsageEventsView, AdminUsageSummaryView
+from .admin_views import (
+    AdminAccountHoldView,
+    AdminMeView,
+    AdminUsageEventsView,
+    AdminUsageSummaryView,
+)
 from .conversation_views import (
     ConversationDetailView,
     ConversationFollowupView,
@@ -25,6 +30,7 @@ urlpatterns = [
     path('admin/me/', AdminMeView.as_view(), name='admin-me'),
     path('admin/usage/summary/', AdminUsageSummaryView.as_view(), name='admin-usage-summary'),
     path('admin/usage/events/', AdminUsageEventsView.as_view(), name='admin-usage-events'),
+    path('admin/holds/', AdminAccountHoldView.as_view(), name='admin-holds'),
     path('conversations/', ConversationListCreateView.as_view(), name='conversations'),
     path('conversations/<uuid:pk>/', ConversationDetailView.as_view(), name='conversation-detail'),
     path(

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { useConversations } from '../context/HistoryContext'
 import { fetchAdminMe } from '../services/api'
 
 function IconSun() {
@@ -16,6 +17,15 @@ function IconMoon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+    </svg>
+  )
+}
+
+function IconPanel() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16" />
     </svg>
   )
 }
@@ -39,6 +49,7 @@ function initials(user) {
 
 export default function Topbar({ dark, onToggleTheme, onSignIn }) {
   const { user, signOut, desktop } = useAuth()
+  const { sidebarOpen, setSidebarOpen } = useConversations()
   const label = user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email || ''
   const [adminUserId, setAdminUserId] = useState(null)
   const isAdmin = Boolean(!desktop && user?.id && adminUserId === user.id)
@@ -55,12 +66,27 @@ export default function Topbar({ dark, onToggleTheme, onSignIn }) {
 
   return (
     <header className="topbar" role="banner">
-      <Link to="/" className="navbar-logo" aria-label="TruthLens home">
-        <span className="logo-icon">
-          <IconLens />
-        </span>
-        TruthLens
-      </Link>
+      <div className="topbar-leading">
+        {!sidebarOpen && (
+          <button
+            type="button"
+            className="sidebar-icon-btn"
+            data-sidebar-toggle
+            onClick={() => setSidebarOpen(true)}
+            aria-label="Open sidebar"
+            aria-expanded={false}
+            title="Open sidebar"
+          >
+            <IconPanel />
+          </button>
+        )}
+        <Link to="/" className="navbar-logo" aria-label="TruthLens home">
+          <span className="logo-icon">
+            <IconLens />
+          </span>
+          TruthLens
+        </Link>
+      </div>
 
       <div className="navbar-links">
         <Link to="/settings" className="nav-text-link">Settings</Link>

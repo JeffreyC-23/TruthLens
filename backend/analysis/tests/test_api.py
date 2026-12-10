@@ -50,7 +50,7 @@ class AnalyzeApiTests(TestCase):
         response = self.client.post('/api/analyze/', payload, format='json', **self.guest_headers)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['consensus']['label'], 'Reliable')
-        mock_run_analysis.assert_called_once_with('A' * 50)
+        mock_run_analysis.assert_called_once_with('A' * 50, commercial=True)
 
 
 @override_settings(ALLOWED_HOSTS=['testserver', 'localhost', '127.0.0.1'])

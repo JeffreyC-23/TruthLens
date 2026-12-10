@@ -9,11 +9,13 @@ import Topbar from './components/Topbar'
 import LoginModal from './components/LoginModal'
 import SetupKeysBanner from './components/SetupKeysBanner'
 import { useAuth } from './context/AuthContext'
+import { useConversations } from './context/HistoryContext'
 import './App.css'
 
 export default function App() {
   const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
   const { loginOpen, openLogin, closeLogin, desktop } = useAuth()
+  const { sidebarOpen } = useConversations()
 
   useEffect(() => {
     document.body.classList.toggle('dark', dark)
@@ -21,7 +23,7 @@ export default function App() {
   }, [dark])
 
   return (
-    <div className="workspace">
+    <div className={`workspace${sidebarOpen ? ' sidebar-is-open' : ''}`}>
       <Sidebar />
       <div className="workspace-main">
         <Topbar

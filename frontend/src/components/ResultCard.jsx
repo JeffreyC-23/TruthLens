@@ -18,9 +18,55 @@ const LABEL_DARK_STYLES = {
 }
 
 const AGENT_META = {
-  gpt:    { label: 'GPT-4o',           color: '#10a37f' },
-  gemini: { label: 'Gemini 3.8 Flash', color: '#4285f4' },
-  claude: { label: 'Claude Haiku 4.5', color: '#cc785c' },
+  gpt:      { label: 'GPT-4o',           color: '#10a37f' },
+  gemini:   { label: 'Gemini 3.8 Flash', color: '#4285f4' },
+  claude:   { label: 'Claude Haiku 4.5', color: '#cc785c' },
+  evidence: { label: 'Evidence',         color: '#0f766e' },
+}
+
+const VERDICT_LABELS = {
+  supported: 'Supported',
+  contradicted: 'Contradicted',
+  unverified: 'Unverified',
+}
+
+function safeHttpUrl(url) {
+  try {
+    const parsed = new URL(url)
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href
+  } catch {
+    return ''
+  }
+  return ''
+}
+
+function SourceList({ sources }) {
+  const links = (Array.isArray(sources) ? sources : [])
+    .map((source) => ({ ...source, href: safeHttpUrl(source?.url) }))
+    .filter((source) => source.href)
+  if (links.length === 0) return null
+
+  return (
+    <div className="result-section">
+      <h3>Sources</h3>
+      <ul className="source-list">
+        {links.map((source) => {
+          const verdict = VERDICT_LABELS[source.verdict] || ''
+          const meta = [source.publisher, verdict, source.rating].filter(Boolean).join(' · ')
+          return (
+            <li key={source.href}>
+              <a href={source.href} target="_blank" rel="noopener noreferrer">
+                {source.title || source.href}
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+              {meta && <span className="source-meta">{meta}</span>}
+              {source.claim && <span className="source-claim">{source.claim}</span>}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
 }
 
 // Verdict icons as SVG
@@ -105,7 +151,9 @@ function AgentCard({ data }) {
       {/* Agent header — colored bar + name makes it instantly clear which AI this is */}
       <div className="agent-header">
         <span className="agent-name" style={{ color: meta.color }}>{meta.label}</span>
-        <span className="agent-tag">Independent Analysis</span>
+        <span className="agent-tag">
+          {data.agent === 'evidence' ? 'Published sources' : 'Independent Analysis'}
+        </span>
       </div>
 
       <div className="agent-body">
@@ -125,20 +173,24 @@ function AgentCard({ data }) {
       {data.explanation && (
         <p className="agent-explanation">{data.explanation}</p>
       )}
+
+      <SourceList sources={data.sources} />
     </div>
   )
 }
 
 // The merged consensus section — shown below the individual agent cards.
-function ConsensusCard({ consensus }) {
-  const { label, stress_score, confidence, explanation, suspicious_claims, risky_phrases, recommendation } = consensus
+function ConsensusCard({ consensus, freeCheckOnly }) {
+  const { label, stress_score, confidence, explanation, suspicious_claims, risky_phrases, recommendation, sources } = consensus
 
   return (
     <div className="result-card">
       {/* Consensus header */}
       <div className="consensus-header">
-        <span className="consensus-title">Consensus Verdict</span>
-        <span className="consensus-sub">Aggregated from all agents</span>
+        <span className="consensus-title">{freeCheckOnly ? 'Free check verdict' : 'Consensus Verdict'}</span>
+        <span className="consensus-sub">
+          {freeCheckOnly ? 'Published fact-checks and references' : 'Aggregated from all agents'}
+        </span>
       </div>
 
       <div className="result-top">
@@ -178,6 +230,8 @@ function ConsensusCard({ consensus }) {
         </div>
       )}
 
+      <SourceList sources={sources} />
+
       {recommendation && (
         <div className="result-recommendation">
           <IconInfo />
@@ -192,12 +246,24 @@ function ConsensusCard({ consensus }) {
 export default function ResultCard({ result }) {
   const individual = Array.isArray(result?.individual) ? result.individual : []
   const consensus = result?.consensus || {}
+  const freeCheckOnly = Boolean(
+    result?.free_check_only
+    || consensus.free_check_only
+    || (individual.length > 0 && individual.every((row) => row?.agent === 'evidence'))
+  )
 
   return (
     <div className="results-wrapper">
 
+      {freeCheckOnly && (
+        <div className="free-check-banner" role="status">
+          Free check only. This verdict uses published fact-checks and Wikipedia.
+          It does not use GPT, Gemini, or Claude.
+        </div>
+      )}
+
       {/* Section label */}
-      <div className="section-label">Independent AI Analysis</div>
+      <div className="section-label">{freeCheckOnly ? 'Free check' : 'Independent analysis'}</div>
 
       {/* One card per agent */}
       <div className="agent-cards-row">
@@ -212,7 +278,7 @@ export default function ResultCard({ result }) {
       </div>
 
       {/* Merged consensus */}
-      <ConsensusCard consensus={consensus} />
+      <ConsensusCard consensus={consensus} freeCheckOnly={freeCheckOnly} />
     </div>
   )
 }

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { fetchAdminMe, fetchUsageEvents, fetchUsageSummary } from '../services/api'
+import { fetchAdminMe, fetchUsageEvents, fetchUsageSummary, setAccountHold } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 
 function todayISO() {
@@ -62,6 +62,34 @@ export default function AdminUsagePage() {
   useEffect(() => {
     if (adminOk) loadSummary()
   }, [adminOk, loadSummary])
+
+  async function toggleHold(event, row) {
+    event.stopPropagation()
+    setError(null)
+    try {
+      await setAccountHold({
+        action: row.paused ? 'resume' : 'pause',
+        user_id: row.user_id || undefined,
+        guest_id: row.guest_id || undefined,
+      })
+      const paused = !row.paused
+      const apply = (list) => (list || []).map((item) => (
+        item.user_id === row.user_id && item.guest_id === row.guest_id
+          ? { ...item, paused }
+          : item
+      ))
+      setSummary((current) => (
+        current ? { ...current, users: apply(current.users), guests: apply(current.guests) } : current
+      ))
+      setSelected((current) => (
+        current && current.user_id === row.user_id && current.guest_id === row.guest_id
+          ? { ...current, paused }
+          : current
+      ))
+    } catch (err) {
+      setError(err.response?.data?.error || err.message)
+    }
+  }
 
   async function openRow(row) {
     setSelected(row)
@@ -158,12 +186,13 @@ export default function AdminUsagePage() {
                 <th>Video</th>
                 <th>Est. $</th>
                 <th>Last active</th>
+                <th>Account</th>
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="muted">No usage in this window.</td>
+                  <td colSpan={9} className="muted">No usage in this window.</td>
                 </tr>
               )}
               {rows.map((row) => (
@@ -180,6 +209,11 @@ export default function AdminUsagePage() {
                   <td>{row.analyze_video}</td>
                   <td>${Number(row.estimated_cost_usd || 0).toFixed(4)}</td>
                   <td>{row.last_active_at ? new Date(row.last_active_at).toLocaleString() : '—'}</td>
+                  <td>
+                    <button type="button" className="hold-btn" onClick={(event) => toggleHold(event, row)}>
+                      {row.paused ? 'Resume' : 'Pause'}
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
