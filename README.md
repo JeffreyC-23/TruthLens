@@ -58,12 +58,12 @@ TruthLens is distributed as **GitHub Release** zip files (not GitHub Packages). 
    - **Intel Mac**: `TruthLens-macos-intel.zip`
    - **Windows**: `TruthLens-windows.zip`
    - **Linux**: `TruthLens-linux.zip`
-3. Unzip the folder anywhere.
+3. Unzip the folder anywhere. Open **`START_HERE.txt`** first — it has the full beginner instructions.
 4. Double-click **`RUN_FIRST`** (`.command` on Mac, `.bat` on Windows, `.sh` on Linux). The first run installs Python tools in the background — you do not need to know coding.
 5. Your browser opens TruthLens. Click **Settings** and follow the picture guides to create and paste your API keys.
 6. Return to Analyze and try an article, link, photo, or video.
 
-**macOS security:** if macOS blocks the first open, go to **System Settings → Privacy & Security → Open Anyway**, or Control-click `RUN_FIRST.command` → Open.
+**macOS security warning:** macOS often blocks the first open with “Apple could not verify…”. That is Gatekeeper (unsigned free apps), not proof of malware. Follow **`START_HERE.txt`** section 3: click Done → Control-click `RUN_FIRST.command` → Open → Open, or use **System Settings → Privacy & Security → Open Anyway**.
 
 **What stays on your computer:** API keys and chat history use a local SQLite file inside the app folder. Nothing is sent to the team’s cloud database.
 

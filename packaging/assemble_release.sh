@@ -41,6 +41,7 @@ rsync -a "$FRONTEND/dist/" "$APP/frontend-dist/"
 
 cp "$BACKEND/requirements.txt" "$APP/backend/requirements.txt"
 cp "$BACKEND/.env.example" "$APP/.env.example"
+cp "$PACKAGING/START_HERE.txt" "$APP/START_HERE.txt"
 cp "$PACKAGING/launch_truthlens.py" "$APP/launch_truthlens.py"
 cp "$PACKAGING/ensure_env.py" "$APP/ensure_env.py"
 cp "$PACKAGING/setup_macos.sh" "$APP/setup_macos.sh"

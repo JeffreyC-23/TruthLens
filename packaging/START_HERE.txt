@@ -1,0 +1,129 @@
+================================================================================
+  TruthLens — START HERE
+  Free, open-source misinformation analyzer that runs on YOUR computer
+================================================================================
+
+You do NOT need to know how to code.
+You WILL need your own API keys from OpenAI, Google, and Anthropic
+(the app walks you through that in Settings with pictures).
+
+
+--------------------------------------------------------------------------------
+1) PICK THE RIGHT DOWNLOAD
+--------------------------------------------------------------------------------
+
+  • Apple Silicon Mac (M1 / M2 / M3 / M4)  →  TruthLens-macos-arm64.zip
+  • Intel Mac                             →  TruthLens-macos-intel.zip
+  • Windows                               →  TruthLens-windows.zip
+  • Linux                                 →  TruthLens-linux.zip
+
+Unzip the file. You should see a folder named TruthLens.
+
+
+--------------------------------------------------------------------------------
+2) FIRST LAUNCH
+--------------------------------------------------------------------------------
+
+  Mac:     Double-click  RUN_FIRST.command
+  Windows: Double-click  RUN_FIRST.bat
+  Linux:   Double-click  RUN_FIRST.sh  (or run it from your file manager)
+
+The FIRST run can take several minutes. It installs tools in the background
+(Python, ffmpeg, and related packages). Leave the window open until your
+browser opens TruthLens.
+
+Later, you can open the app with:
+  Mac:     TruthLens.command
+  Windows: TruthLens.bat
+  Linux:   RUN_FIRST.sh
+
+
+--------------------------------------------------------------------------------
+3) macOS SECURITY WARNING (VERY COMMON — THIS IS NORMAL)
+--------------------------------------------------------------------------------
+
+If macOS shows a yellow warning like:
+
+  "RUN_FIRST.command" Not Opened
+  Apple could not verify "RUN_FIRST.command" is free of malware...
+
+That does NOT mean TruthLens is malware.
+It means the app is not registered with Apple’s paid developer program
+(same situation as many free GitHub apps).
+
+TruthLens is open source. You can read every line of code on GitHub.
+Nothing is hidden inside a closed binary from an unknown company.
+
+HOW TO OPEN IT ANYWAY (pick one method):
+
+METHOD A — easiest
+  1. Click "Done" on the warning (do NOT click "Move to Trash").
+  2. In Finder, hold Control and click RUN_FIRST.command
+     (or right-click it).
+  3. Click Open.
+  4. Click Open again in the confirmation dialog.
+
+METHOD B — System Settings
+  1. Click "Done" on the warning.
+  2. Open System Settings → Privacy & Security.
+  3. Scroll to the Security section.
+  4. Look for a message about RUN_FIRST / TruthLens.
+  5. Click "Open Anyway".
+  6. Enter your Mac password if asked.
+  7. Double-click RUN_FIRST.command again.
+
+METHOD C — clear the download lock (optional, advanced)
+  Open Terminal, go into the TruthLens folder, then run:
+
+    xattr -dr com.apple.quarantine .
+
+  Then double-click RUN_FIRST.command again.
+
+You usually only need to do this once per Mac.
+
+
+--------------------------------------------------------------------------------
+4) SET UP YOUR API KEYS (REQUIRED TO ANALYZE)
+--------------------------------------------------------------------------------
+
+  1. When the browser opens TruthLens, click Settings (top bar).
+  2. Follow the picture guides for:
+       • OpenAI
+       • Google Gemini
+       • Anthropic Claude
+  3. Paste each key and click Save keys.
+  4. Go back and analyze an article, link, photo, or video.
+
+Keys are saved ONLY on this computer (inside the app folder).
+They are NOT uploaded to our servers. We do not host this app in the cloud.
+
+
+--------------------------------------------------------------------------------
+5) STOPPING THE APP
+--------------------------------------------------------------------------------
+
+Close the Terminal / setup window, or press Ctrl+C in that window.
+Your history and keys stay in the TruthLens folder for next time.
+
+
+--------------------------------------------------------------------------------
+6) WHY SHOULD I TRUST THIS?
+--------------------------------------------------------------------------------
+
+  • Full source code is on GitHub (public).
+  • Release zips are built by GitHub Actions from that source.
+  • API keys and chat history stay on your machine (local SQLite).
+  • You bring your own AI keys — we do not bill you or store your keys online.
+
+If something looks wrong, compare the zip to the public repository
+or ask your instructor / teammate to review the code.
+
+
+--------------------------------------------------------------------------------
+NEED HELP?
+--------------------------------------------------------------------------------
+
+See the project README on GitHub for more detail, or open an Issue on the repo.
+
+================================================================================
+EOF
